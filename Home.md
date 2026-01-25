@@ -41,7 +41,6 @@
 ## 🤝 Get Help
 
 - **Issues**: [GitHub Issues](https://github.com/Shmitzas/MixScrims-SwiftlyS2/issues)
-- **Discussions**: [GitHub Discussions](https://github.com/Shmitzas/MixScrims-SwiftlyS2/discussions)
 
 ---
 
