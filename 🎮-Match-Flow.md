@@ -1,5 +1,3 @@
-## 🎮 Match Flow
-
 The plugin manages matches through distinct states:
 
 ```
