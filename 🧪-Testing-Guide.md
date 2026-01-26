@@ -499,4 +499,4 @@ Before release, ensure:
 5. [ ] Config example file updated
 6. [ ] Changelog written with all fixes
 
-**Estimated Testing Time:** 2-3 hours for comprehensive coverage
+**Estimated Testing Time:** 1-2 hours for comprehensive coverage
