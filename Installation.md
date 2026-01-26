@@ -99,80 +99,6 @@ csgo/
 - Included in plugin build at `csgo_configs/`
 - Copy these to `csgo/cfg/mixscrims/`
 
-#### Example Config Files
-
-Create these files in `csgo/cfg/mixscrims/`:
-
-**warmup.cfg**
-```
-// Warmup settings
-mp_warmup_start
-mp_warmuptime 9999
-mp_warmup_pausetimer 1
-mp_freezetime 0
-sv_alltalk 1
-mp_team_timeout_max 0
-```
-
-**teampick.cfg**
-```
-// Team picking settings
-mp_freezetime 0
-sv_alltalk 1
-mp_limitteams 0
-mp_autoteambalance 0
-```
-
-**knife_round.cfg**
-```
-// Knife round settings
-mp_give_player_c4 0
-mp_free_armor 2
-mp_startmoney 0
-mp_buytime 0
-mp_buy_anywhere 0
-```
-
-**match_start.cfg**
-```
-// Competitive match settings
-mp_warmup_end
-mp_maxrounds 24
-mp_overtime_enable 1
-mp_overtime_maxrounds 6
-mp_startmoney 800
-mp_roundtime 1.92
-mp_roundtime_defuse 1.92
-mp_freezetime 15
-mp_buytime 20
-mp_team_timeout_max 3
-mp_team_timeout_time 60
-sv_alltalk 0
-```
-
-**staging_overrides.cfg**
-```
-// Test mode settings
-bot_add_ct
-bot_add_ct
-bot_add_ct
-bot_add_ct
-bot_add_ct
-bot_add_t
-bot_add_t
-bot_add_t
-bot_add_t
-bot_add_t
-mp_ignore_round_win_conditions 0
-```
-
-**production_overrides.cfg**
-```
-// Production settings
-bot_kick
-mp_ignore_round_win_conditions 0
-```
-
 ---
 
 ### Step 4: First Server Start
@@ -256,9 +182,10 @@ Refer to [Swiftly documentation](https://github.com/swiftly-solution/swiftly) fo
 ### Step 7: Test Installation
 
 **Basic Test:**
-1. Connect to server
-2. Type `!ready` in chat
-3. Verify ready status appears
+1. Restart server
+2. Connect to server
+3. Type `!ready` in chat
+4. Verify ready status appears
 
 **Full Test (requires 10 players or TestMode):**
 1. Enable TestMode: `"TestMode": true` in config
