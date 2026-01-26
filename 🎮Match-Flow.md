@@ -1,5 +1,3 @@
-# 🎮 Match Flow
-
 MixScrims manages matches through a series of distinct states, each with specific purposes and behaviors. Understanding this flow helps you configure the plugin effectively and troubleshoot issues.
 
 ## Overview
