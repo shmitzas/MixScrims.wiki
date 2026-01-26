@@ -1,5 +1,3 @@
-# 🤝 Contributing
-
 Thank you for your interest in contributing to MixScrims! This guide covers the essentials to get you started.
 
 ---
