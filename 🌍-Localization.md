@@ -1,5 +1,3 @@
-# 🌍 Localization
-
 MixScrims supports multiple languages through Swiftly's JSONC-based localization system.
 
 ---
