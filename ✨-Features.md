@@ -1,5 +1,3 @@
-# ✨ Features
-
 MixScrims provides a complete suite of features for running professional-quality PUG matches on your CS2 server.
 
 ## Core Features
