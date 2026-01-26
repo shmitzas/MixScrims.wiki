@@ -500,31 +500,3 @@ Before release, ensure:
 6. [ ] Changelog written with all fixes
 
 **Estimated Testing Time:** 2-3 hours for comprehensive coverage
-
----
-
-## Summary of Changes in This Release
-
-### ? Fixed Issues:
-1. **SkipMapVoting Flow**
-   - Now correctly stays on current map instead of bypassing selection
-   - Properly transitions through MapChosen state
-
-2. **DisableCaptains Flow**
-   - Auto-assigns teams based on current positions (MinimumReadyPlayers/2)
-   - Implements team-wide voting for side selection after knife round
-   - All winning team players can vote via `!stay` or `!switch`
-   - Most votes win (30-second timeout)
-
-3. **Force Commands Validation**
-   - `!forceready`, `!mix_start`, `!forceunready` now validate minimum player count
-   - Commands blocked if connected players < MinimumReadyPlayers
-   - Clear error message: "Not enough players! Connected: X/Y"
-
-### ?? Match Flow States:
-- **Warmup** ? **MapVoting** ? **MapChosen** ? **PickingTeam** ? **KnifeRound** ? **PickingStartingSide** ? **Match**
-
-### ?? Configuration Modifiers:
-- `SkipMapVoting`: Skip voting, use current map
-- `SkipTeamPicking`: Auto-assign based on current teams
-- `DisableCaptains`: No captains, team voting for sides
