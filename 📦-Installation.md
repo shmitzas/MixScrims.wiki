@@ -1,4 +1,4 @@
-# 📦 Installation
+
 
 This guide walks you through installing MixScrims on your Counter-Strike 2 server.
 
