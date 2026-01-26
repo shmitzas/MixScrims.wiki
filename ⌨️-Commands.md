@@ -1,5 +1,3 @@
-# 🎯 Commands
-
 All commands support customizable aliases defined in configuration.
 
 ## Player Commands
