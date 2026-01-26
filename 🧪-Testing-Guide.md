@@ -480,12 +480,12 @@ After completing all scenarios, verify:
 ## Console Monitoring
 
 **Watch for these during tests:**
-- ? `DetailedLogging` messages showing flow transitions
-- ? Any `[ERROR]` or `[CRITICAL]` messages
-- ? Null reference exceptions
-- ? State machine stuck messages
-- ? Correct player counts logged
-- ? Correct state transitions logged
+- `DetailedLogging` messages showing flow transitions
+- Any `[ERROR]` or `[CRITICAL]` messages
+- Null reference exceptions
+- State machine stuck messages
+- Correct player counts logged
+- Correct state transitions logged
 
 ---
 
