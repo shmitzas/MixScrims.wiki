@@ -1,0 +1,110 @@
+# ⚙️ Configuration
+
+Config file location: `csgo/addons/swiftly/plugins/MixScrims/config.jsonc`
+
+## Main Configuration
+
+| Variable | Type | Default | Description |
+|----------|------|---------|-------------|
+| `TestMode` | `bool` | `false` | Enables test mode with staging overrides and bot support for development |
+| `DetailedLogging` | `bool` | `true` | Enables verbose logging for debugging purposes |
+| `DiscordInviteWebhooks` | `array` | See [DiscordInvite](#discordinvite-object) | List of Discord webhook configurations for player invites |
+| `DiscordInviteDelayMinutes` | `int` | `5` | Cooldown period (in minutes) between Discord invite command uses |
+| `EnableDiscordInvites` | `bool` | `true` | Enables or disables the Discord invite feature |
+| `MinimumReadyPlayers` | `int` | `10` | Minimum number of players required to be ready before a match can start |
+| `RequireAllConnectedPlayersToBeReady` | `bool` | `true` | If true, all connected players must be ready. If false, only minimum required |
+| `FaceitLikeDamageControl` | `bool` | `true` | Reflects friendly fire damage back to the attacker (FACEIT-style) |
+| `MoveOverflowPlayersToSpec` | `bool` | `true` | Automatically moves extra players (beyond 10) to spectator |
+| `DisallowVotePreviousMaps` | `int` | `2` | Number of recently played maps to exclude from voting |
+| `DefaultVoteTimeSeconds` | `int` | `30` | Duration of the map voting phase in seconds |
+| `TimeoutDurationSeconds` | `int` | `60` | Duration of team timeouts in seconds |
+| `Timeouts` | `int` | `3` | Number of timeouts available per team |
+| `SkipTeamPicking` | `bool` | `false` | Skips the team picking phase and assigns teams randomly |
+| `AllowVolunteerCaptains` | `bool` | `false` | Allows players to volunteer themselves as captains |
+| `SkipMapVoting` | `bool` | `false` | Skips map voting and uses the first configured map |
+| `DisableCaptains` | `bool` | `false` | Completely disables the captain system |
+| `ShowReadyStatusInScoreboard` | `bool` | `false` | Displays player ready status in the scoreboard |
+| `ShowReadyStatusInCenterHtml` | `bool` | `false` | Displays player ready status in center HTML panel |
+| `ChatAnnouncementTimers` | `object` | See [AnnouncementTimers](#announcementtimers-object) | Configuration for automated chat announcement intervals |
+| `CommandRemindersLocalization` | `array` | `["timeout", "ready", "invite"]` | List of localization keys for commands to remind players about |
+| `PunishPlayerLeaves` | `bool` | `false` | Enables the player leave punishment system |
+| `PlayerLeavePunishment` | `object` | See [LeavePunishment](#leavepunishment-object) | Configuration for player leave punishment settings |
+| `Commands` | `object` | See [Commands](#commands-object) | Dictionary of command configurations with permissions and aliases |
+| `Maps` | `array` | See [MapDetails](#mapdetails-object) | List of available maps with their configuration |
+
+## DiscordInvite Object
+
+Array of Discord webhook configurations. Each webhook object contains:
+
+| Variable | Type | Default | Description |
+|----------|------|---------|-------------|
+| `Message` | `string` | `"<&role_id> +{0} \|\|\| \`connect {1}\`"` | Message format sent to Discord. `{0}` = players needed, `{1}` = connect command |
+| `WebhookUrl` | `string` | `"https://discord.com/api/webhooks/webhook_token"` | Discord webhook URL for sending invites |
+
+## AnnouncementTimers Object
+
+| Variable | Type | Default | Description |
+|----------|------|---------|-------------|
+| `PlayersReadyStatus` | `int` | `30` | Interval (in seconds) for announcing player ready status in chat |
+| `CaptainsAnnouncements` | `int` | `30` | Interval (in seconds) for announcing captain-related information |
+| `CommandReminders` | `int` | `320` | Interval (in seconds) for sending command reminders to players |
+
+## LeavePunishment Object
+
+| Variable | Type | Default | Description |
+|----------|------|---------|-------------|
+| `ServerCommand` | `string` | `"sw_ban {steamId} {duration} {reason}"` | Command to execute when punishing a player. Variables: `{steamId}`, `{duration}`, `{reason}` |
+| `BanDurationMinutes` | `int` | `15` | Duration of the ban in minutes |
+| `BanReason` | `string` | `"Leaving during a MixScrims match"` | Reason displayed for the ban |
+| `Sensitivity` | `int` | `2` | Determines which states trigger punishment. `0` = Match/Timeout only, `1` = +Knife/Side Pick, `2` = +Team Pick (all states) |
+| `WaitBeforePunishmentSeconds` | `int` | `300` | Time to wait (in seconds) before punishing a disconnected player |
+
+## Commands Object
+
+Dictionary of command configurations. Each command has a key (command name) and a `CommandInfo` object:
+
+### CommandInfo Properties
+
+| Variable | Type | Description |
+|----------|------|-------------|
+| `Permission` | `string` | Required permission to use the command (empty string = no permission required) |
+| `Aliases` | `array` | List of alternative command names that trigger the same command |
+
+### Default Commands
+
+| Command | Permission | Aliases | Description |
+|---------|------------|---------|-------------|
+| `mix_reset` | `managemix` | `reset` | Resets the match state |
+| `mix_start` | `managemix` | `start` | Manually starts the match |
+| `forceready` | `managemix` | `fr` | Forces a player to ready status |
+| `forceunready` | `managemix` | `fur` | Forces a player to unready status |
+| `captain` | `managemix` | `cap`, `capt` | Sets a player as captain |
+| `map` | `managemix` | `changemap` | Changes the map |
+| `maps` | `managemix` | `maplist` | Shows the available maps |
+| `maplist_all` | `managemix` | `allmaps`, `maps_all` | Shows all maps including non-votable |
+| `ready` | _(none)_ | `r` | Marks player as ready |
+| `unready` | _(none)_ | `u`, `ur` | Marks player as unready |
+| `revote` | _(none)_ | `rv` | Allows player to change their map vote |
+| `timeout` | _(none)_ | `pause` | Calls a team timeout |
+| `surrender` | _(none)_ | `gg` | Initiates team surrender vote |
+| `invite` | _(none)_ | `inv` | Sends Discord invite for more players |
+| `stay` | _(none)_ | `st` | Votes to stay on the same side after knife round |
+| `switch` | _(none)_ | `swap` | Votes to switch sides after knife round |
+| `volunteer_captain` | _(none)_ | `volcap`, `selfcapt` | Volunteers to be a captain (if `AllowVolunteerCaptains` is enabled) |
+
+## MapDetails Object
+
+Array of map configurations. Each map object contains:
+
+| Variable | Type | Default | Description |
+|----------|------|---------|-------------|
+| `MapName` | `string` | `""` | Technical CS2 map name (e.g., `de_mirage`) |
+| `DisplayName` | `string` | `""` | Friendly name displayed to players in menus |
+| `WorkshopId` | `string` | `""` | Workshop map ID (leave empty for official maps) |
+| `CanBeVoted` | `bool` | `true` | Whether this map appears in the voting menu |
+| `IsWorkshopMap` | `bool` | `false` | Set to `true` for workshop maps. If `true`, `WorkshopId` must be provided |
+
+### Default Map Pool
+
+The default configuration includes the following maps:
+- Mirage, Dust2, Inferno, Anubis, Overpass, Ancient, Ancient Night, Nuke, Vertigo

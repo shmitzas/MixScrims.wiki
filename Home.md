@@ -1,8 +1,7 @@
 ﻿<div align="center">
   <img src="https://pan.samyyc.dev/s/VYmMXE" />
   <h1><strong>MixScrims</strong></h1>
-  <h3>A SwiftlyS2 plugin for PUGS-style CS2 matches managed entirely in-game</h3>
-  <p>No external panels or integrations required - everything happens on the server</p>
+  <p>FACEIT-style PUG matches for CS2 - managed entirely in-game, no external tools required</p>
 </div>
 
 <p align="center">
@@ -14,6 +13,27 @@
 
 ---
 
+## 🚀 Getting Started
+
+| Guide | Description |
+|-------|-------------|
+| **[Installation](Installation)** | Install and configure the plugin |
+| **[Commands](Commands)** | Player and admin commands |
+| **[Configuration](Configuration)** | Customize server settings |
+
+## 📚 Documentation
+
+| Topic | Description |
+|-------|-------------|
+| **[Features](Features)** | What the plugin can do |
+| **[Match Flow](Match-Flow)** | How matches progress through phases |
+| **[Localization](Localization)** | Multi-language support |
+| **[Building](Building)** | Build from source |
+| **[API Integration](API-Integration)** | Use the plugin API |
+| **[Contributing](Contributing)** | Contribute to the project |
+
+---
+
 <div align="center">
   <h3>💖 Support Development</h3>
   <p><em>This plugin is and will remain completely free! If you find it useful and want to support development, tips are always appreciated &lt;3</em></p>
@@ -22,25 +42,10 @@
 
 ---
 
-## ✨ Features
-
-- **Full In-Game Match Management** - No external tools needed
-- **Automated Match Flow** - Warmup → Map Voting → Captain Selection → Team Picking → Knife Round → Match
-- **Team Timeout System** - Configurable team timeouts with voting
-- **Player Leave Punishment** - Automatically punish players who leave during critical match phases
-- **Discord Integration** - Send player invites via webhook
-- **Map Voting System** - Democratic map selection with revote support
-- **Captain System** - Random or manual captain assignment
-- **Knife Round** - Winner picks starting side (stay/switch)
-- **Auto-Configuration** - Different configs for each match phase
-- **Highly Configurable** - Extensive JSON configuration
-- **Multi-Language Support** - Built-in localization system
-    
----
-
 ## 🤝 Get Help
 
 - **Issues**: [GitHub Issues](https://github.com/Shmitzas/MixScrims-SwiftlyS2/issues)
+- **Discussions**: [GitHub Discussions](https://github.com/Shmitzas/MixScrims-SwiftlyS2/discussions)
 
 ---
 
