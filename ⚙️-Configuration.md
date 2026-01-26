@@ -1,5 +1,3 @@
-# ⚙️ Configuration
-
 Config file location: `csgo/addons/swiftly/plugins/MixScrims/config.jsonc`
 
 ## Main Configuration
