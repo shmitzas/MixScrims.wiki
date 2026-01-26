@@ -1,5 +1,3 @@
-# 🔌 API Integration
-
 MixScrims provides a simple API for other Swiftly plugins to check the current match and plugin state.
 
 ---
