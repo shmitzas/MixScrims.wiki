@@ -36,7 +36,7 @@ Array of Discord webhook configurations. Each webhook object contains:
 
 | Variable | Type | Default | Description |
 |----------|------|---------|-------------|
-| `Message` | `string` | `"<&role_id> +{0} \|\|\| \`connect {1}\`"` | Message format sent to Discord. `{0}` = players needed, `{1}` = connect command |
+| `Message` | `string` | ``"<&role_id> +{0} \|\|\| `connect {1}`"`` | Message format sent to Discord. `{0}` = players needed, `{1}` = connect command |
 | `WebhookUrl` | `string` | `"https://discord.com/api/webhooks/webhook_token"` | Discord webhook URL for sending invites |
 
 ## AnnouncementTimers Object
