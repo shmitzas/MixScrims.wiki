@@ -88,12 +88,13 @@ All configs are fully customizable to match your server preferences.
 Extensive JSON configuration with options for:
 - Match requirements (minimum players, ready requirements)
 - Phase control (skip map voting, skip team picking, disable captains)
+- Captain selection timing (configurable delay)
 - Timeout and surrender settings
 - Discord webhook configuration
 - Player punishment settings
 - Command aliases and permissions
 - Map pool management
-- Announcement timers
+- Announcement timers (with independent enable/disable toggles)
 - And much more...
 
 See the [Configuration](Configuration) page for complete details.

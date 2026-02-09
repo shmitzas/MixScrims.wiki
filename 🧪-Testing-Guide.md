@@ -416,7 +416,66 @@ bot_add_t
 
 ---
 
-## Test Scenario 11: Localization
+## Test Scenario 11: Announcement Timer Configuration
+
+### Test Disabling Individual Timers
+
+**Config:**
+```json
+{
+  "EnableReadyStatusAnnouncementTimer": false,
+  "EnableCaptainAnnouncementTimer": false,
+  "EnableCommandRemindersTimer": false
+}
+```
+
+### Steps:
+
+1. **Verify Announcements Disabled**
+   - [ ] Start server and enter warmup
+   - [ ] Wait for configured timer intervals
+   - [ ] Check: No ready status announcements appear
+   - [ ] Check: No captain announcements appear (during team pick)
+   - [ ] Check: No command reminder announcements appear
+
+2. **Re-enable Individual Timers**
+   - [ ] Set `EnableReadyStatusAnnouncementTimer: true`
+   - [ ] Reload config or restart
+   - [ ] Check: Ready status announcements now work
+   - [ ] Check: Other timers still disabled
+
+### Test Captain Selection Delay
+
+**Config:**
+```json
+{
+  "CaptainSelectionDelaySeconds": 10
+}
+```
+
+### Steps:
+
+1. **Test Shorter Delay**
+   - [ ] Complete map voting/loading
+   - [ ] Enter MapChosen state after warmup
+   - [ ] Check: Captains announced after 10 seconds (not 30)
+   - [ ] Check: "Selecting captains in X seconds" countdown works
+
+2. **Test Zero Delay**
+   - [ ] Set `CaptainSelectionDelaySeconds: 0`
+   - [ ] Enter MapChosen state
+   - [ ] Check: Captains selected immediately
+   - [ ] Check: No countdown messages appear
+
+3. **Test Long Delay**
+   - [ ] Set `CaptainSelectionDelaySeconds: 60`
+   - [ ] Enter MapChosen state
+   - [ ] Check: 60-second countdown starts
+   - [ ] Check: Captains selected after full countdown
+
+---
+
+## Test Scenario 12: Localization
 
 ### English (en.jsonc)
 - [ ] Set server locale to English
@@ -434,7 +493,7 @@ bot_add_t
 
 ---
 
-## Test Scenario 12: Performance & Stability
+## Test Scenario 13: Performance & Stability
 
 ### Stress Tests:
 1. **Rapid Ready/Unready**
@@ -464,6 +523,8 @@ After completing all scenarios, verify:
 - [ ] **All modifier combinations work together**
 - [ ] **Force commands validate player count**
 - [ ] **Captain selection works (enabled/disabled)**
+- [ ] **Captain selection delay configurable**
+- [ ] **Announcement timers can be toggled independently**
 - [ ] **Team voting works (DisableCaptains)**
 - [ ] **Map voting/skipping works correctly**
 - [ ] **Team picking/skipping works correctly**
@@ -492,7 +553,7 @@ After completing all scenarios, verify:
 ## Final Verification
 
 Before release, ensure:
-1. [ ] All 12 test scenarios pass
+1. [ ] All 13 test scenarios pass
 2. [ ] No console errors during any test
 3. [ ] All translations display correctly
 4. [ ] Documentation updated with new features

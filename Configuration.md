@@ -21,9 +21,13 @@ Config file location: `csgo/addons/swiftly/plugins/MixScrims/config.jsonc`
 | `AllowVolunteerCaptains` | `bool` | `false` | Allows players to volunteer themselves as captains |
 | `SkipMapVoting` | `bool` | `false` | Skips map voting and uses the first configured map |
 | `DisableCaptains` | `bool` | `false` | Completely disables the captain system |
+| `CaptainSelectionDelaySeconds` | `int` | `30` | Delay before captains are automatically selected after map chosen |
 | `ShowReadyStatusInScoreboard` | `bool` | `false` | Displays player ready status in the scoreboard |
 | `ShowReadyStatusInCenterHtml` | `bool` | `false` | Displays player ready status in center HTML panel |
 | `ChatAnnouncementTimers` | `object` | See [AnnouncementTimers](#announcementtimers-object) | Configuration for automated chat announcement intervals |
+| `EnableReadyStatusAnnouncementTimer` | `bool` | `true` | Enables periodic ready status announcements during warmup |
+| `EnableCaptainAnnouncementTimer` | `bool` | `true` | Enables periodic captain announcements during team picking |
+| `EnableCommandRemindersTimer` | `bool` | `true` | Enables periodic command reminder announcements |
 | `CommandRemindersLocalization` | `array` | `["timeout", "ready", "invite"]` | List of localization keys for commands to remind players about |
 | `PunishPlayerLeaves` | `bool` | `false` | Enables the player leave punishment system |
 | `PlayerLeavePunishment` | `object` | See [LeavePunishment](#leavepunishment-object) | Configuration for player leave punishment settings |
@@ -46,6 +50,8 @@ Array of Discord webhook configurations. Each webhook object contains:
 | `PlayersReadyStatus` | `int` | `30` | Interval (in seconds) for announcing player ready status in chat |
 | `CaptainsAnnouncements` | `int` | `30` | Interval (in seconds) for announcing captain-related information |
 | `CommandReminders` | `int` | `320` | Interval (in seconds) for sending command reminders to players |
+
+**Note:** These timers can be independently enabled or disabled using the `EnableReadyStatusAnnouncementTimer`, `EnableCaptainAnnouncementTimer`, and `EnableCommandRemindersTimer` configuration options. Setting these to `false` will disable the respective announcements without needing to remove or modify the interval settings.
 
 ## LeavePunishment Object
 
