@@ -6,6 +6,7 @@ Config file location: `csgo/addons/swiftly/plugins/MixScrims/config.jsonc`
 |----------|------|---------|-------------|
 | `TestMode` | `bool` | `false` | Enables test mode with staging overrides and bot support for development |
 | `DetailedLogging` | `bool` | `true` | Enables verbose logging for debugging purposes |
+| `GlobalServerPrefix` | `string` | `"[ [darkred]MixScrims [default]]"` | Global prefix for server messages |
 | `DiscordInviteWebhooks` | `array` | See [DiscordInvite](#discordinvite-object) | List of Discord webhook configurations for player invites |
 | `DiscordInviteDelayMinutes` | `int` | `5` | Cooldown period (in minutes) between Discord invite command uses |
 | `EnableDiscordInvites` | `bool` | `true` | Enables or disables the Discord invite feature |
@@ -17,17 +18,14 @@ Config file location: `csgo/addons/swiftly/plugins/MixScrims/config.jsonc`
 | `DefaultVoteTimeSeconds` | `int` | `30` | Duration of the map voting phase in seconds |
 | `TimeoutDurationSeconds` | `int` | `60` | Duration of team timeouts in seconds |
 | `Timeouts` | `int` | `3` | Number of timeouts available per team |
+| `PreventNotPickedPlayersFromJoiningOngoingMatch` | `bool` | `false` | Prevents players who weren't picked from joining an ongoing match |
 | `SkipTeamPicking` | `bool` | `false` | Skips the team picking phase and assigns teams randomly |
 | `AllowVolunteerCaptains` | `bool` | `false` | Allows players to volunteer themselves as captains |
 | `SkipMapVoting` | `bool` | `false` | Skips map voting and uses the first configured map |
 | `DisableCaptains` | `bool` | `false` | Completely disables the captain system |
-| `CaptainSelectionDelaySeconds` | `int` | `30` | Delay before captains are automatically selected after map chosen |
 | `ShowReadyStatusInScoreboard` | `bool` | `false` | Displays player ready status in the scoreboard |
 | `ShowReadyStatusInCenterHtml` | `bool` | `false` | Displays player ready status in center HTML panel |
 | `ChatAnnouncementTimers` | `object` | See [AnnouncementTimers](#announcementtimers-object) | Configuration for automated chat announcement intervals |
-| `EnableReadyStatusAnnouncementTimer` | `bool` | `true` | Enables periodic ready status announcements during warmup |
-| `EnableCaptainAnnouncementTimer` | `bool` | `true` | Enables periodic captain announcements during team picking |
-| `EnableCommandRemindersTimer` | `bool` | `true` | Enables periodic command reminder announcements |
 | `CommandRemindersLocalization` | `array` | `["timeout", "ready", "invite"]` | List of localization keys for commands to remind players about |
 | `PunishPlayerLeaves` | `bool` | `false` | Enables the player leave punishment system |
 | `PlayerLeavePunishment` | `object` | See [LeavePunishment](#leavepunishment-object) | Configuration for player leave punishment settings |
@@ -50,8 +48,6 @@ Array of Discord webhook configurations. Each webhook object contains:
 | `PlayersReadyStatus` | `int` | `30` | Interval (in seconds) for announcing player ready status in chat |
 | `CaptainsAnnouncements` | `int` | `30` | Interval (in seconds) for announcing captain-related information |
 | `CommandReminders` | `int` | `320` | Interval (in seconds) for sending command reminders to players |
-
-**Note:** These timers can be independently enabled or disabled using the `EnableReadyStatusAnnouncementTimer`, `EnableCaptainAnnouncementTimer`, and `EnableCommandRemindersTimer` configuration options. Setting these to `false` will disable the respective announcements without needing to remove or modify the interval settings.
 
 ## LeavePunishment Object
 
