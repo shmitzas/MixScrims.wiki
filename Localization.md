@@ -8,7 +8,7 @@ MixScrims supports multiple languages through Swiftly's JSONC-based localization
 
 **Translation Files Location:**
 ```
-csgo/addons/swiftly/plugins/MixScrims/resources/translations/
+csgo/addons/swiftlys2/plugins/MixScrims/resources/translations/
 ├── en.jsonc          # English (default)
 └── [cs2-lang].jsonc  # Your CS2-supported language
 ```

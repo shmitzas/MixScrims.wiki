@@ -1,4 +1,4 @@
-Config file location: `csgo/addons/swiftly/plugins/MixScrims/config.jsonc`
+Config file location: `csgo/addons/swiftlys2/plugins/MixScrims/config.jsonc`
 
 ## Main Configuration
 

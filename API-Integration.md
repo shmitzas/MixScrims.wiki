@@ -13,7 +13,7 @@ MixScrims provides a comprehensive API for other Swiftly plugins to integrate wi
 
 **1. Reference the contract DLL in your plugin:**
 ```
-csgo/addons/swiftly/plugins/MixScrims/resources/exports/MixScrims.Contract.dll
+csgo/addons/swiftlys2/plugins/MixScrims/resources/exports/MixScrims.Contract.dll
 ```
 
 **2. Get the API instance:**

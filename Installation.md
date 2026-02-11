@@ -273,7 +273,7 @@ Edit `config.jsonc`:
 2. Check file permissions on plugin files
 3. Review server console for error messages
 4. Ensure .NET 10 runtime is installed
-5. Check plugin is in correct directory: `csgo/addons/swiftly/plugins/MixScrims/`
+5. Check plugin is in correct directory: `csgo/addons/swiftlys2/plugins/MixScrims/`
 
 **Check Console:**
 ```
@@ -474,7 +474,7 @@ To remove MixScrims:
 
 2. **Remove Plugin Directory**
    ```
-   # Delete csgo/addons/swiftly/plugins/MixScrims/
+   # Delete csgo/addons/swiftlys2/plugins/MixScrims/
    ```
 
 3. **Remove Config Files (optional)**
