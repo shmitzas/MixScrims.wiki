@@ -263,7 +263,7 @@ Configure how matches start:
 | Player Punishment | ✅ Yes | ✅ Yes | Disabled |
 | Volunteer Captains | ✅ Yes | ✅ Yes | Disabled |
 | Match Access Control | ✅ Yes | ✅ Yes | Disabled |
-| Ready Status Display | ✅ Yes | ✅ Yes | Disabled |
+| Ready Status Display | ✅ Yes | ✅ Yes | Active |
 | Chat Announcements | ✅ Yes | ✅ Yes | Active |
 | Command System (22 Cmds) | ✅ Yes | ❌ No | Always Active |
 | Multi-Language | ✅ Yes | ❌ No | Always Active |
