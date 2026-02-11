@@ -53,9 +53,11 @@ Democratic map selection with smart features:
 - All ready players vote for preferred map
 - Configurable voting duration (default: 30 seconds)
 - Players can change votes with `!revote` command
-- Recent maps excluded from voting (configurable)
+- Recent maps automatically excluded from voting (configurable count, default: 2 maps)
 - Supports both official and workshop maps
+- Individual maps can be marked as non-votable while remaining in pool
 - Vote results announced in real-time
+- Custom display names for map presentation
 
 ### Captain System
 Flexible team leader selection:
@@ -94,10 +96,32 @@ Extensive JSON configuration with options for:
 - Player punishment settings
 - Command aliases and permissions
 - Map pool management
-- Announcement timers (with independent enable/disable toggles)
+- Chat announcement timers (with independent enable/disable toggles)
+- Ready status display options (scoreboard/center HTML)
+- Match access control (prevent unpicked players from joining)
 - And much more...
 
 See the [Configuration](Configuration) page for complete details.
+
+### Command System & Permissions
+Flexible command management with built-in permission support:
+- **Permission-Based Access** - Restrict admin commands with custom permission flags
+- **Command Aliases** - Multiple aliases per command (e.g., `!r`, `!ready` both work)
+- **13 Player Commands** - Ready/unready, voting, timeouts, surrenders, invites
+- **9 Admin Commands** - Match control, captain assignment, map changes, force ready
+- **Fully Customizable** - Edit command names and aliases in configuration
+- Integrates with Swiftly's permission system
+
+Default admin permission: `managemix` for all administrative commands.
+
+### Chat Announcement System
+Automated timed reminders keep players informed:
+- **Ready Status Announcements** - Periodic updates on who needs to ready (configurable interval, default: 30s)
+- **Captain Announcements** - Regular reminders during captain selection phase (configurable interval, default: 30s)
+- **Command Reminders** - Helpful reminders about available commands like `!timeout`, `!ready`, `!invite` (configurable interval, default: 320s)
+- **Customizable Intervals** - Each announcement type has independent timing controls
+- **Localized Reminders** - Specify which commands to remind about via localization keys
+- Automatically pauses when not relevant to current match state
 
 ### Multi-Language Support
 Built-in localization system:
@@ -109,12 +133,38 @@ Built-in localization system:
 
 See [Localization](Localization) for adding new languages.
 
-### API Contract
-Integration support for other plugins:
-- `IMixScrims` interface for state monitoring
-- Events for match and plugin state changes
-- Current state queries
-- See [API Integration](API-Integration) for details
+### Comprehensive Plugin API
+Full integration support for other Swiftly plugins via the `IMixScrims` interface:
+
+**Complete Match Control**
+- Monitor and set match states across all 11 phases (Warmup, MapVoting, MapLoading, MapChosen, PickingTeam, KnifeRound, PickingStartingSide, Match, Timeout, Ended, Reset)
+- Control entire match flow programmatically (start warmup, voting, picking, knife round, match)
+- Pause matches with timeout control for both teams
+- Force team surrenders or cancel matches programmatically
+- Change maps dynamically with both official and workshop map support
+
+**Team & Player Management**
+- Set custom team names for CT and T sides
+- Assign specific players as team captains
+- Manage picked player lists during team selection phase
+- Control active player rosters during live matches
+- Force all players ready/unready states
+- Kick non-participating or unpicked players
+- Prevent new players from joining during active matches
+
+**Advanced Integration Capabilities**
+- Build custom matchmaking systems with automated team assignment
+- Create tournament automation with predefined teams and brackets
+- Implement skill-based team balancing algorithms
+- Control punishment queue for players who abandon matches
+- Handle timeouts and surrenders through external systems
+- Monitor plugin state (Production vs Staging/Test mode)
+
+**40+ API Methods** organized across 10 categories: state management, team configuration, match flow control, timeout & surrender, player management, picked players (CT/T), playing players (CT/T), and punishment system. Perfect for building custom matchmaking plugins, tournament systems, ELO/ranking integrations, or anti-cheat systems.
+
+The API enables complete external control while maintaining match integrity. Use cases include automated skill-based team creation, integration with Discord bots for match management, custom admin panels, and tournament bracket systems.
+
+See [API Integration](API-Integration) for complete documentation, method reference, and integration examples.
 
 ## Phase Control Options
 
@@ -174,6 +224,20 @@ Enable `MoveOverflowPlayersToSpec: true` to:
 - Keeps team balance
 - Prevents overfilled teams
 
+### Match Access Control
+Enable `PreventNotPickedPlayersFromJoiningOngoingMatch: true` to:
+- Block players who weren't picked from joining active matches
+- Maintains roster integrity during competitive play
+- Prevents disruption from late joiners
+- Only affects players present during team selection
+
+### Ready Status Display
+Multiple options for showing player ready states:
+- **Scoreboard Display** - Set `ShowReadyStatusInScoreboard: true` to show ready indicators next to player names
+- **Center HTML Panel** - Set `ShowReadyStatusInCenterHtml: true` for a central ready status widget
+- Both can be enabled simultaneously or disabled entirely
+- Provides visual feedback during warmup phase
+
 ### Ready Requirements
 Configure how matches start:
 - `MinimumReadyPlayers` - Minimum players needed (default: 10)
@@ -198,8 +262,12 @@ Configure how matches start:
 | Discord Integration | ✅ Yes | ✅ Yes | Disabled |
 | Player Punishment | ✅ Yes | ✅ Yes | Disabled |
 | Volunteer Captains | ✅ Yes | ✅ Yes | Disabled |
+| Match Access Control | ✅ Yes | ✅ Yes | Disabled |
+| Ready Status Display | ✅ Yes | ✅ Yes | Disabled |
+| Chat Announcements | ✅ Yes | ✅ Yes | Active |
+| Command System (22 Cmds) | ✅ Yes | ❌ No | Always Active |
 | Multi-Language | ✅ Yes | ❌ No | Always Active |
-| API Contract | ❌ No | ❌ No | Always Active |
+| Plugin API (40+ Methods) | ❌ No | ❌ No | Always Active |
 
 ---
 
