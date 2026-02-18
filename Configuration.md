@@ -25,6 +25,7 @@ Config file location: `csgo/addons/swiftlys2/plugins/MixScrims/config.jsonc`
 | `DisableCaptains` | `bool` | `false` | Completely disables the captain system |
 | `ShowReadyStatusInScoreboard` | `bool` | `false` | Displays player ready status in the scoreboard |
 | `ShowReadyStatusInCenterHtml` | `bool` | `true` | Displays player ready status in center HTML panel |
+| `HideReadyStatusInCenterWhenReady`| `bool` | `false` | Hides CenterHTML display of ready/not ready players when a player is already ready |
 | `ChatAnnouncementTimers` | `object` | See [AnnouncementTimers](#announcementtimers-object) | Configuration for automated chat announcement intervals |
 | `CommandRemindersLocalization` | `array` | `["timeout", "ready", "invite"]` | List of localization keys for commands to remind players about |
 | `PunishPlayerLeaves` | `bool` | `false` | Enables the player leave punishment system |
