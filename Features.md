@@ -40,12 +40,14 @@ Discourage match abandonment with automatic punishment:
 - See [Configuration](Configuration#player-leave-punishment-configuration) for details
 
 ### Discord Integration
-Keep your community informed with webhook notifications:
+Keep your community informed with rich webhook notifications:
 - Send invites when server needs more players
+- **Rich Discord embeds** with customizable colors, fields, and formatting
 - Configurable webhook messages with role mentions
 - Server connect info included automatically
 - Cooldown system prevents spam (default: 5 minutes)
 - Multiple webhook support for different Discord servers/channels
+- Configured in separate `discord_config.jsonc` file
 - Initiated with `!invite` or `!inv` command
 
 ### Map Voting System
@@ -107,8 +109,8 @@ See the [Configuration](Configuration) page for complete details.
 Flexible command management with built-in permission support:
 - **Permission-Based Access** - Restrict admin commands with custom permission flags
 - **Command Aliases** - Multiple aliases per command (e.g., `!r`, `!ready` both work)
-- **13 Player Commands** - Ready/unready, voting, timeouts, surrenders, invites
-- **9 Admin Commands** - Match control, captain assignment, map changes, force ready
+- **9 Player Commands** - Ready/unready, voting, timeouts, surrenders, invites
+- **8 Admin Commands** - Match control, captain assignment, map changes, force ready
 - **Fully Customizable** - Edit command names and aliases in configuration
 - Integrates with Swiftly's permission system
 

@@ -7,9 +7,6 @@ Config file location: `csgo/addons/swiftlys2/plugins/MixScrims/config.jsonc`
 | `TestMode` | `bool` | `false` | Enables test mode with staging overrides and bot support for development |
 | `DetailedLogging` | `bool` | `true` | Enables verbose logging for debugging purposes |
 | `GlobalServerPrefix` | `string` | `"[ [darkred]MixScrims [default]]"` | Global prefix for server messages |
-| `DiscordInviteWebhooks` | `array` | See [DiscordInvite](#discordinvite-object) | List of Discord webhook configurations for player invites |
-| `DiscordInviteDelayMinutes` | `int` | `5` | Cooldown period (in minutes) between Discord invite command uses |
-| `EnableDiscordInvites` | `bool` | `true` | Enables or disables the Discord invite feature |
 | `MinimumReadyPlayers` | `int` | `10` | Minimum number of players required to be ready before a match can start |
 | `RequireAllConnectedPlayersToBeReady` | `bool` | `true` | If true, all connected players must be ready. If false, only minimum required |
 | `FaceitLikeDamageControl` | `bool` | `true` | Reflects friendly fire damage back to the attacker (FACEIT-style) |
@@ -19,11 +16,12 @@ Config file location: `csgo/addons/swiftlys2/plugins/MixScrims/config.jsonc`
 | `TimeoutDurationSeconds` | `int` | `60` | Duration of team timeouts in seconds |
 | `Timeouts` | `int` | `3` | Number of timeouts available per team |
 | `PreventNotPickedPlayersFromJoiningOngoingMatch` | `bool` | `false` | Prevents players who weren't picked from joining an ongoing match |
+| `KickPlayersNotInMatch` | `bool` | `false` | Automatically kicks players who are not participating in the match (not picked or spectating) |
 | `SkipTeamPicking` | `bool` | `false` | Skips the team picking phase and assigns teams randomly |
 | `AllowVolunteerCaptains` | `bool` | `false` | Allows players to volunteer themselves as captains |
 | `SkipMapVoting` | `bool` | `false` | Skips map voting and uses the first configured map |
 | `DisableCaptains` | `bool` | `false` | Completely disables the captain system |
-| `ShowReadyStatusInScoreboard` | `bool` | `false` | Displays player ready status in the scoreboard |
+| `ShowReadyStatusInScoreboard` | `bool` | `true` | Displays player ready status in the scoreboard |
 | `ShowReadyStatusInCenterHtml` | `bool` | `true` | Displays player ready status in center HTML panel |
 | `HideReadyStatusInCenterWhenReady`| `bool` | `false` | Hides CenterHTML display of ready/not ready players when a player is already ready |
 | `ChatAnnouncementTimers` | `object` | See [AnnouncementTimers](#announcementtimers-object) | Configuration for automated chat announcement intervals |
@@ -33,14 +31,51 @@ Config file location: `csgo/addons/swiftlys2/plugins/MixScrims/config.jsonc`
 | `Commands` | `object` | See [Commands](#commands-object) | Dictionary of command configurations with permissions and aliases |
 | `Maps` | `array` | See [MapDetails](#mapdetails-object) | List of available maps with their configuration |
 
-## DiscordInvite Object
+## Discord Configuration
 
-Array of Discord webhook configurations. Each webhook object contains:
+**Config file location:** `csgo/addons/swiftlys2/plugins/MixScrims/discord_config.jsonc`
+
+Discord invites are configured in a separate file with support for rich embeds.
 
 | Variable | Type | Default | Description |
 |----------|------|---------|-------------|
-| `Message` | `string` | ``"<&role_id> +{0} \|\|\| `connect {1}`"`` | Message format sent to Discord. `{0}` = players needed, `{1}` = connect command |
-| `WebhookUrl` | `string` | `"https://discord.com/api/webhooks/webhook_token"` | Discord webhook URL for sending invites |
+| `EnableDiscordInvites` | `bool` | `true` | Enables or disables the Discord invite feature |
+| `DiscordInviteDelayMinutes` | `int` | `5` | Cooldown period (in minutes) between Discord invite command uses |
+| `Invites` | `array` | See [DiscordInvite](#discordinvite-object) | List of Discord webhook configurations |
+
+## DiscordInvite Object
+
+Array of Discord webhook configurations with embed support. Each invite object contains:
+
+| Variable | Type | Default | Description |
+|----------|------|---------|-------------|
+| `WebhookUrl` | `string` | `"https://discord.com/api/webhooks/YOUR_WEBHOOK_ID/YOUR_WEBHOOK_TOKEN"` | Discord webhook URL |
+| `Username` | `string` | `"MixScrims Bot"` | Bot username displayed in Discord |
+| `AvatarUrl` | `string` | `"https://i.imgur.com/SXwCE1e.png"` | Bot avatar URL |
+| `Content` | `string` | `"@here **We need more players!**"` | Message content with role mentions |
+| `Embed` | `object` | See [Embed](#embed-object) | Rich embed configuration |
+
+## Embed Object
+
+Rich embed configuration for Discord invites:
+
+| Variable | Type | Default | Description |
+|----------|------|---------|-------------|
+| `Title` | `string` | `"Players Needed for Mix"` | Embed title |
+| `Description` | `string` | `"We're looking for **{0} more player(s)**..."` | Embed description. `{0}` = players needed |
+| `Color` | `string` | `"29F24B"` | Embed color in hex format (without #) |
+| `Footer` | `string` | `"React quickly - match starts..."` | Embed footer text |
+| `Fields` | `array` | See [EmbedField](#embedfield-object) | Array of embed fields |
+
+## EmbedField Object
+
+Embed field configuration:
+
+| Variable | Type | Default | Description |
+|----------|------|---------|-------------|
+| `Name` | `string` | `":bar_chart: Status"` | Field name with emoji support |
+| `Value` | `string` | `"**{0}** player(s) needed"` | Field value. `{0}` = players needed |
+| `Inline` | `bool` | `true` | Whether the field should be inline |
 
 ## AnnouncementTimers Object
 
