@@ -135,7 +135,7 @@ Array of map configurations. Each map object contains:
 | Variable | Type | Default | Description |
 |----------|------|---------|-------------|
 | `MapName` | `string` | `""` | Technical CS2 map name (e.g., `de_mirage`) |
-| `DisplayName` | `string` | `""` | Friendly name displayed to players in menus |
+| `DisplayName` | `string` | `""` | Friendly name displayed to players in menus (e.g. `Mirage`) |
 | `WorkshopId` | `string` | `""` | Workshop map ID (leave empty for official maps) |
 | `CanBeVoted` | `bool` | `true` | Whether this map appears in the voting menu |
 | `IsWorkshopMap` | `bool` | `false` | Set to `true` for workshop maps. If `true`, `WorkshopId` must be provided |
