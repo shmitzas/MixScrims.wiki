@@ -21,6 +21,7 @@ Config file location: `csgo/addons/swiftlys2/plugins/MixScrims/config.jsonc`
 | `AllowVolunteerCaptains` | `bool` | `false` | Allows players to volunteer themselves as captains |
 | `SkipMapVoting` | `bool` | `false` | Skips map voting and uses the first configured map |
 | `DisableCaptains` | `bool` | `false` | Completely disables the captain system |
+| `ShowReadyStatusInChat` | `bool` | `true` | Displays player ready status in the chat |
 | `ShowReadyStatusInScoreboard` | `bool` | `true` | Displays player ready status in the scoreboard |
 | `ShowReadyStatusInCenterHtml` | `bool` | `true` | Displays player ready status in center HTML panel |
 | `HideReadyStatusInCenterWhenReady`| `bool` | `false` | Hides CenterHTML display of ready/not ready players when a player is already ready |
