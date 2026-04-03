@@ -515,6 +515,77 @@ bot_add_t
 
 ---
 
+## Test Scenario 14: Vote Kick System
+
+**Config:**
+```json
+{
+  "VoteKick": {
+    "Enabled": true,
+    "VoteKickTime": 30
+  }
+}
+```
+
+### Setup:
+- Start a match with at least 4 players (real players or bots on the same team)
+
+### Test Cases:
+
+1. **Successful Kick (All Yes)**
+   - [ ] Player A uses `!votekick PlayerB` during Match phase
+   - [ ] Check: Chat announces vote started and the target name
+   - [ ] Check: All teammates (except A and target B) receive YES/NO menu
+   - [ ] All eligible voters click YES
+   - [ ] Check: CenterHTML progress overlay updates after each vote
+   - [ ] Check: After all YES votes, target is kicked from server
+   - [ ] Check: Chat confirms kick result
+
+2. **Cancelled by No Vote**
+   - [ ] Player A uses `!votekick PlayerB`
+   - [ ] One voter clicks NO
+   - [ ] Check: Vote immediately cancelled (no waiting for timer)
+   - [ ] Check: Chat announces vote failed
+   - [ ] Check: Target is **not** kicked
+   - [ ] Check: All menus closed for the team
+
+3. **Timer Expiry**
+   - [ ] Player A uses `!votekick PlayerB`
+   - [ ] Let timer run out without all players voting
+   - [ ] Check: Vote fails after `VoteKickTime` seconds
+   - [ ] Check: Chat announces vote expired
+   - [ ] Check: Target is **not** kicked
+
+4. **Self-Kick Guard**
+   - [ ] Player A uses `!votekick PlayerA` (own name)
+   - [ ] Check: Error message — cannot kick yourself
+   - [ ] Check: No vote started
+
+5. **Wrong Phase Guard**
+   - [ ] During Warmup or Team Picking, use `!votekick PlayerB`
+   - [ ] Check: Error message — command only available during match
+   - [ ] Check: No vote started
+
+6. **Simultaneous CT and T Votes**
+   - [ ] Start a vote on CT side against a CT player
+   - [ ] Simultaneously start a vote on T side against a T player
+   - [ ] Check: Both votes run independently without interfering
+   - [ ] Check: Each team sees only their own CenterHTML progress
+
+7. **One Active Vote Per Team**
+   - [ ] Start a vote on CT side
+   - [ ] While vote is in progress, another CT player tries `!votekick SomeoneElse`
+   - [ ] Check: Error message — a vote is already in progress for this team
+   - [ ] Check: Second vote is not started
+
+8. **Disabled Config**
+   - [ ] Set `VoteKick.Enabled: false`
+   - [ ] Reload config/restart plugin
+   - [ ] Check: `!votekick` command is unregistered / returns error
+   - [ ] Check: `!vk` alias also unavailable
+
+---
+
 ## Checklist Summary
 
 After completing all scenarios, verify:
@@ -527,6 +598,18 @@ After completing all scenarios, verify:
 - [ ] **Announcement timers can be toggled independently**
 - [ ] **Team voting works (DisableCaptains)**
 - [ ] **Map voting/skipping works correctly**
+- [ ] **Team picking/skipping works correctly**
+- [ ] **Side selection works (captain/team vote)**
+- [ ] **All player commands functional (including !votekick / !vk)**
+- [ ] **All admin commands functional**
+- [ ] **Vote kick: unanimous Yes kicks, single No cancels immediately**
+- [ ] **Vote kick: timer expiry fails gracefully**
+- [ ] **Vote kick: self-kick guard works**
+- [ ] **Vote kick: CT/T votes are independent**
+- [ ] **Localization keys display correctly**
+- [ ] **No crashes or errors in console**
+- [ ] **Edge cases handled gracefully**
+- [ ] **Configuration changes respected**
 - [ ] **Team picking/skipping works correctly**
 - [ ] **Side selection works (captain/team vote)**
 - [ ] **All player commands functional**
@@ -553,7 +636,7 @@ After completing all scenarios, verify:
 ## Final Verification
 
 Before release, ensure:
-1. [ ] All 13 test scenarios pass
+1. [ ] All 14 test scenarios pass
 2. [ ] No console errors during any test
 3. [ ] All translations display correctly
 4. [ ] Documentation updated with new features

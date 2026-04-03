@@ -31,6 +31,20 @@ Teams can vote to end the match early:
 - Useful for unbalanced matches or when players need to leave
 - Initiated with `!surrender` or `!ff` command
 
+### Vote Kick System
+Remove disruptive players from an active match through team consensus:
+- Available during the Match phase only
+- Calling player nominates a teammate for removal
+- All other teammates must vote **Yes** to proceed — unanimous agreement required
+- A single **No** vote immediately cancels the kick
+- Timer-based vote window (configurable via `VoteKickTime`, default: 30 seconds)
+- CenterHTML progress overlay updates in real-time after each vote cast
+- CT and T teams can run simultaneous, independent votes
+- Players cannot initiate a vote against themselves
+- Spectators and bots are excluded
+- Initiated with `!votekick <name>` or `!vk <name>` command
+- Can be disabled via `VoteKick.Enabled: false`
+
 ### Player Leave Punishment
 Discourage match abandonment with automatic punishment:
 - Configurable sensitivity levels (match only, knife round+, team picking+)
@@ -109,7 +123,7 @@ See the [Configuration](Configuration) page for complete details.
 Flexible command management with built-in permission support:
 - **Permission-Based Access** - Restrict admin commands with custom permission flags
 - **Command Aliases** - Multiple aliases per command (e.g., `!r`, `!ready` both work)
-- **9 Player Commands** - Ready/unready, voting, timeouts, surrenders, invites
+- **10 Player Commands** - Ready/unready, voting, timeouts, surrenders, vote kicks, invites
 - **8 Admin Commands** - Match control, captain assignment, map changes, force ready
 - **Fully Customizable** - Edit command names and aliases in configuration
 - Integrates with Swiftly's permission system
@@ -267,7 +281,8 @@ Configure how matches start:
 | Match Access Control | ✅ Yes | ✅ Yes | Disabled |
 | Ready Status Display | ✅ Yes | ✅ Yes | Active |
 | Chat Announcements | ✅ Yes | ✅ Yes | Active |
-| Command System (22 Cmds) | ✅ Yes | ❌ No | Always Active |
+| Vote Kick | ✅ Yes | ✅ Yes | Disabled |
+| Command System (23 Cmds) | ✅ Yes | ❌ No | Always Active |
 | Multi-Language | ✅ Yes | ❌ No | Always Active |
 | Plugin API (40+ Methods) | ❌ No | ❌ No | Always Active |
 

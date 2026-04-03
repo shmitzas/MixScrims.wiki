@@ -22,14 +22,14 @@ Swiftly automatically detects player language from Steam/CS2 settings.
 All translation keys are in `en.jsonc`. Main categories:
 
 - **server_prefix** - Chat message prefix
-- **announcement.*** - Ready status, captains, timeouts, map voting, state changes, team picking, knife round, surrender
+- **announcement.*** - Ready status, captains, timeouts, map voting, state changes, team picking, knife round, surrender, vote kick
 - **command.*** - Command responses
 - **command_reminders.*** - Periodic reminders
 - **error.*** - Error messages
 - **info.*** - Disconnects, clan tags, center messages
 - **menu.*** - Voting and picking menus
 
-**~80+ keys total.** Refer to en.jsonc for complete list.
+**~95+ keys total.** Refer to en.jsonc for complete list.
 
 ---
 

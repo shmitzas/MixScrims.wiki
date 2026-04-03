@@ -267,7 +267,8 @@ The competitive match phase.
 
 **Player Actions:**
 - `!timeout` / `!pause` - Call team timeout vote
-- `!surrender` / `!ff` - Vote to surrender
+- `!surrender` / `!gg` - Vote to surrender
+- `!votekick <name>` / `!vk <name>` - Call a vote to kick a teammate (unanimous Yes required; any No cancels immediately; CT and T can vote simultaneously)
 
 **Admin Actions:**
 - `!mix_reset` - Force reset to warmup

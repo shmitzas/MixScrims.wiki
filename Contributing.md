@@ -72,7 +72,7 @@ Follow the existing code patterns you see in the project:
 public class MatchManager
 {
     private readonly ILogger _logger;
-    
+
     public void StartMatch()
     {
         var playerCount = GetPlayerCount();
@@ -80,6 +80,39 @@ public class MatchManager
     }
 }
 ```
+
+### Commands File Structure
+
+Each command is its own `.cs` file inside `src/Commands/Admin/` or `src/Commands/Player/`. Every file declares a single `public partial class MixScrims` with one command handler method:
+
+```
+src/Commands/
+├── Admin/
+│   ├── MixReset.cs          # !mix_reset
+│   ├── MixStart.cs          # !mix_start
+│   ├── ForceReady.cs        # !forceready
+│   ├── ForceUnready.cs      # !forceunready
+│   ├── Captain.cs           # !captain
+│   ├── Map.cs               # !map
+│   ├── Maps.cs              # !maps
+│   └── MaplistAll.cs        # !maplist_all
+└── Player/
+    ├── Ready.cs             # !ready
+    ├── Unready.cs           # !unready
+    ├── Revote.cs            # !revote
+    ├── Timeout.cs           # !timeout
+    ├── Surrender.cs         # !surrender
+    ├── Stay.cs              # !stay
+    ├── Switch.cs            # !switch
+    ├── Invite.cs            # !invite
+    ├── VolunteerCaptain.cs  # !volunteer_captain
+    └── VoteKick.cs          # !votekick
+```
+
+When adding a new command:
+1. Create a new `.cs` file in the appropriate subdirectory
+2. Register the handler in `commandHandlers` dict inside `RegisterCommands()` in `src/Main.cs`
+3. Add a config entry to `Config.Commands` with aliases and permissions
 
 ### Testing
 

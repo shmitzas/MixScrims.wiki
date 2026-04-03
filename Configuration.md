@@ -27,6 +27,7 @@ Config file location: `csgo/addons/swiftlys2/plugins/MixScrims/config.jsonc`
 | `HideReadyStatusInCenterWhenReady`| `bool` | `false` | Hides CenterHTML display of ready/not ready players when a player is already ready |
 | `ChatAnnouncementTimers` | `object` | See [AnnouncementTimers](#announcementtimers-object) | Configuration for automated chat announcement intervals |
 | `CommandRemindersLocalization` | `array` | `["timeout", "ready", "invite"]` | List of localization keys for commands to remind players about |
+| `VoteKick` | `object` | See [VoteKickConfig](#votekickconfig-object) | Configuration for the in-game teammate vote kick system |
 | `PunishPlayerLeaves` | `bool` | `false` | Enables the player leave punishment system |
 | `PlayerLeavePunishment` | `object` | See [LeavePunishment](#leavepunishment-object) | Configuration for player leave punishment settings |
 | `Commands` | `object` | See [Commands](#commands-object) | Dictionary of command configurations with permissions and aliases |
@@ -96,6 +97,15 @@ Embed field configuration:
 | `Sensitivity` | `int` | `2` | Determines which states trigger punishment. `0` = Match/Timeout only, `1` = +Knife/Side Pick, `2` = +Team Pick (all states) |
 | `WaitBeforePunishmentSeconds` | `int` | `300` | Time to wait (in seconds) before punishing a disconnected player |
 
+## VoteKickConfig Object
+
+| Variable | Type | Default | Description |
+|----------|------|---------|-------------|
+| `Enabled` | `bool` | `true` | Enables or disables the `!votekick` command entirely |
+| `VoteKickTime` | `int` | `30` | Time in seconds before an active vote kick expires if not all eligible players have voted |
+
+> **How it works:** The initiating player automatically votes YES. All other teammates (excluding the target) must **unanimously** vote YES within the time limit for the kick to pass. Any NO vote immediately fails the vote. Bots automatically vote YES. Only one active vote per team is allowed at a time, but CT and T teams may each run a vote simultaneously.
+
 ## Commands Object
 
 Dictionary of command configurations. Each command has a key (command name) and a `CommandInfo` object:
@@ -128,6 +138,7 @@ Dictionary of command configurations. Each command has a key (command name) and 
 | `stay` | _(none)_ | `st` | Votes to stay on the same side after knife round |
 | `switch` | _(none)_ | `swap` | Votes to switch sides after knife round |
 | `volunteer_captain` | _(none)_ | `volcap`, `selfcapt` | Volunteers to be a captain (if `AllowVolunteerCaptains` is enabled) |
+| `votekick` | _(none)_ | `vk` | Initiates a team vote to kick a teammate (if `VoteKick.Enabled` is true) |
 
 ## MapDetails Object
 
