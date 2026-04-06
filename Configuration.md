@@ -31,9 +31,40 @@ Config file location: `csgo/addons/swiftlys2/plugins/MixScrims/config.jsonc`
 | `PunishPlayerLeaves` | `bool` | `false` | Enables the player leave punishment system |
 | `PlayerLeavePunishment` | `object` | See [LeavePunishment](#leavepunishment-object) | Configuration for player leave punishment settings |
 | `Commands` | `object` | See [Commands](#commands-object) | Dictionary of command configurations with permissions and aliases |
-| `Maps` | `array` | See [MapDetails](#mapdetails-object) | List of available maps with their configuration |
 
-## Discord Configuration
+## Maps Configuration
+
+**Config file location:** `csgo/addons/swiftlys2/plugins/MixScrims/maps.jsonc`
+
+The map pool is configured in a separate file under the `MapsConfig` section.
+
+```jsonc
+{
+  "MapsConfig": {
+    "Maps": [
+      { "MapName": "de_mirage", "DisplayName": "Mirage", "WorkshopId": "", "CanBeVoted": true, "IsWorkshopMap": false },
+      { "MapName": "de_dust2", "DisplayName": "Dust2", "WorkshopId": "", "CanBeVoted": true, "IsWorkshopMap": false }
+    ]
+  }
+}
+```
+
+## MapDetails Object
+
+Each entry in the `Maps` array uses the following properties:
+
+| Variable | Type | Default | Description |
+|----------|------|---------|-------------|
+| `MapName` | `string` | `""` | Technical CS2 map name (e.g., `de_mirage`) |
+| `DisplayName` | `string` | `""` | Friendly name displayed to players in menus (e.g. `Mirage`) |
+| `WorkshopId` | `string` | `""` | Workshop map ID (leave empty for official maps) |
+| `CanBeVoted` | `bool` | `true` | Whether this map appears in the voting menu |
+| `IsWorkshopMap` | `bool` | `false` | Set to `true` for workshop maps. If `true`, `WorkshopId` must be provided |
+
+### Default Map Pool
+
+The default configuration includes the following maps:
+- Mirage, Dust2, Inferno, Anubis, Overpass, Ancient, Ancient Night, Nuke, Vertigo
 
 **Config file location:** `csgo/addons/swiftlys2/plugins/MixScrims/discord_config.jsonc`
 
@@ -140,19 +171,4 @@ Dictionary of command configurations. Each command has a key (command name) and 
 | `volunteer_captain` | _(none)_ | `volcap`, `selfcapt` | Volunteers to be a captain (if `AllowVolunteerCaptains` is enabled) |
 | `votekick` | _(none)_ | `vk` | Initiates a team vote to kick a teammate (if `VoteKick.Enabled` is true) |
 
-## MapDetails Object
-
-Array of map configurations. Each map object contains:
-
-| Variable | Type | Default | Description |
-|----------|------|---------|-------------|
-| `MapName` | `string` | `""` | Technical CS2 map name (e.g., `de_mirage`) |
-| `DisplayName` | `string` | `""` | Friendly name displayed to players in menus (e.g. `Mirage`) |
-| `WorkshopId` | `string` | `""` | Workshop map ID (leave empty for official maps) |
-| `CanBeVoted` | `bool` | `true` | Whether this map appears in the voting menu |
-| `IsWorkshopMap` | `bool` | `false` | Set to `true` for workshop maps. If `true`, `WorkshopId` must be provided |
-
-### Default Map Pool
-
-The default configuration includes the following maps:
-- Mirage, Dust2, Inferno, Anubis, Overpass, Ancient, Ancient Night, Nuke, Vertigo
+## Discord Configuration

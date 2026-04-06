@@ -58,7 +58,8 @@ csgo/
         ├── configs/
         │   └── plugins/
         │       └── MixScrims/
-        │           └── config.jsonc (generated when plugin is loaded)
+        │           ├── config.jsonc (generated when plugin is loaded)
+        │           └── maps.jsonc (generated when plugin is loaded)
         └── plugins/
             └── MixScrims/
                 ├── MixScrims.dll
@@ -107,7 +108,7 @@ Start your CS2 server with Swiftly loaded.
 
 **What Happens:**
 1. Swiftly loads MixScrims plugin
-2. Plugin generates default `config.jsonc`
+2. Plugin generates default `config.jsonc` and `maps.jsonc`
 3. Plugin loads translation files
 4. Match system initializes in warmup state
 
@@ -122,32 +123,32 @@ Start your CS2 server with Swiftly loaded.
 
 ### Step 5: Configure Plugin
 
-Edit the generated configuration file:
+Edit the generated configuration files:
 
-**Config Location:** `csgo/addons/swiftlys2/configs/plugins/MixScrims/config.jsonc`
+**Config Location:** `csgo/addons/swiftlys2/configs/plugins/MixScrims/`
+- `config.jsonc` — match settings, timers, commands
+- `maps.jsonc` — map pool
 
 **Essential Settings to Configure:**
 
+`config.jsonc`:
 ```jsonc
 {
   "MixScrims": {
     // Match requirements
     "MinimumReadyPlayers": 10,
-    "RequireAllConnectedPlayersToBeReady": true,
-    
-    // Discord integration (optional)
-    "EnableDiscordInvites": true,
-    "DiscordInviteWebhooks": [
-      {
-        "Message": "<@&YOUR_ROLE_ID> +{0} players needed ||| `connect YOUR_IP:PORT`",
-        "WebhookUrl": "YOUR_WEBHOOK_URL_HERE"
-      }
-    ],
-    
-    // Map pool (customize as needed)
+    "RequireAllConnectedPlayersToBeReady": true
+  }
+}
+```
+
+`maps.jsonc`:
+```jsonc
+{
+  "MapsConfig": {
     "Maps": [
-      { "MapName": "de_mirage", "DisplayName": "Mirage", "CanBeVoted": true },
-      { "MapName": "de_dust2", "DisplayName": "Dust2", "CanBeVoted": true },
+      { "MapName": "de_mirage", "DisplayName": "Mirage", "WorkshopId": "", "CanBeVoted": true, "IsWorkshopMap": false },
+      { "MapName": "de_dust2", "DisplayName": "Dust2", "WorkshopId": "", "CanBeVoted": true, "IsWorkshopMap": false }
       // Add more maps...
     ]
   }
