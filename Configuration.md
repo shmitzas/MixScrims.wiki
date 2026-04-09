@@ -25,9 +25,11 @@ Config file location: `csgo/addons/swiftlys2/plugins/MixScrims/config.jsonc`
 | `ShowReadyStatusInScoreboard` | `bool` | `true` | Displays player ready status in the scoreboard |
 | `ShowReadyStatusInCenterHtml` | `bool` | `true` | Displays player ready status in center HTML panel |
 | `HideReadyStatusInCenterWhenReady`| `bool` | `false` | Hides CenterHTML display of ready/not ready players when a player is already ready |
+| `MovePlayersToSpecDuringTeamPicking` | `bool` | `true` | Moves unpicked players to spectator during the team picking phase |
 | `ChatAnnouncementTimers` | `object` | See [AnnouncementTimers](#announcementtimers-object) | Configuration for automated chat announcement intervals |
 | `CommandRemindersLocalization` | `array` | `["timeout", "ready", "invite"]` | List of localization keys for commands to remind players about |
 | `VoteKick` | `object` | See [VoteKickConfig](#votekickconfig-object) | Configuration for the in-game teammate vote kick system |
+| `AutoResetOnLeave` | `object` | See [AutoResetOnLeaveConfig](#autoresetonleaveconfig-object) | Configuration for automatically resetting the match when players leave |
 | `PunishPlayerLeaves` | `bool` | `false` | Enables the player leave punishment system |
 | `PlayerLeavePunishment` | `object` | See [LeavePunishment](#leavepunishment-object) | Configuration for player leave punishment settings |
 | `Commands` | `object` | See [Commands](#commands-object) | Dictionary of command configurations with permissions and aliases |
@@ -127,6 +129,14 @@ Embed field configuration:
 | `BanReason` | `string` | `"Leaving during a MixScrims match"` | Reason displayed for the ban |
 | `Sensitivity` | `int` | `2` | Determines which states trigger punishment. `0` = Match/Timeout only, `1` = +Knife/Side Pick, `2` = +Team Pick (all states) |
 | `WaitBeforePunishmentSeconds` | `int` | `300` | Time to wait (in seconds) before punishing a disconnected player |
+
+## AutoResetOnLeaveConfig Object
+
+| Variable | Type | Default | Description |
+|----------|------|---------|-------------|
+| `Enabled` | `bool` | `false` | Enables automatic match reset when too many players leave during a match |
+| `MinimumPlayersRequired` | `int` | `0` | Minimum number of players that must remain connected to avoid an auto-reset. `0` disables the player count check |
+| `GracePeriodSeconds` | `int` | `10` | Time to wait (in seconds) after a player leaves before checking whether to reset |
 
 ## VoteKickConfig Object
 
