@@ -180,5 +180,3 @@ Dictionary of command configurations. Each command has a key (command name) and 
 | `switch` | _(none)_ | `swap` | Votes to switch sides after knife round |
 | `volunteer_captain` | _(none)_ | `volcap`, `selfcapt` | Volunteers to be a captain (if `AllowVolunteerCaptains` is enabled) |
 | `votekick` | _(none)_ | `vk` | Initiates a team vote to kick a teammate (if `VoteKick.Enabled` is true) |
-
-## Discord Configuration
