@@ -78,7 +78,9 @@ Discord invites are configured in a separate file with support for rich embeds.
 | `DiscordInviteDelayMinutes` | `int` | `5` | Cooldown period (in minutes) between Discord invite command uses |
 | `Invites` | `array` | See [DiscordInvite](#discordinvite-object) | List of Discord webhook configurations |
 
-## DiscordInvite Object
+## Discord Configuration
+
+### DiscordInvite Object
 
 Array of Discord webhook configurations with embed support. Each invite object contains:
 
@@ -90,7 +92,7 @@ Array of Discord webhook configurations with embed support. Each invite object c
 | `Content` | `string` | `"@here **We need more players!**"` | Message content with role mentions |
 | `Embed` | `object` | See [Embed](#embed-object) | Rich embed configuration |
 
-## Embed Object
+### Embed Object
 
 Rich embed configuration for Discord invites:
 
@@ -102,7 +104,7 @@ Rich embed configuration for Discord invites:
 | `Footer` | `string` | `"React quickly - match starts..."` | Embed footer text |
 | `Fields` | `array` | See [EmbedField](#embedfield-object) | Array of embed fields |
 
-## EmbedField Object
+### EmbedField Object
 
 Embed field configuration:
 
