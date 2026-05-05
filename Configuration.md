@@ -9,6 +9,7 @@ Config file location: `csgo/addons/swiftlys2/plugins/MixScrims/config.jsonc`
 | `GlobalServerPrefix` | `string` | `"[ [darkred]MixScrims [default]]"` | Global prefix for server messages |
 | `MinimumReadyPlayers` | `int` | `10` | Minimum number of players required to be ready before a match can start |
 | `RequireAllConnectedPlayersToBeReady` | `bool` | `true` | If true, all connected players must be ready. If false, only minimum required |
+| `AdminCommandsBypassPlayerLimit` | `bool` | `false` | If true, admin commands (`!forceready`, `!forceunready`, `!mix_start`) bypass the `MinimumReadyPlayers` check |
 | `FaceitLikeDamageControl` | `bool` | `true` | Reflects friendly fire damage back to the attacker (FACEIT-style) |
 | `MoveOverflowPlayersToSpec` | `bool` | `true` | Automatically moves extra players (beyond 10) to spectator |
 | `DisallowVotePreviousMaps` | `int` | `2` | Number of recently played maps to exclude from voting |

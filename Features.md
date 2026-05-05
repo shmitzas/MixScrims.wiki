@@ -141,7 +141,7 @@ Automated timed reminders keep players informed:
 
 ### Multi-Language Support
 Built-in localization system:
-- English and Portuguese (Brazilian) included
+- English, Portuguese (Brazilian), and Simplified Chinese included
 - Easy to add new languages
 - Color code support in messages
 - Consistent terminology across all phases
@@ -258,6 +258,7 @@ Multiple options for showing player ready states:
 Configure how matches start:
 - `MinimumReadyPlayers` - Minimum players needed (default: 10)
 - `RequireAllConnectedPlayersToBeReady` - If true, ALL connected players must ready, not just minimum count
+- `AdminCommandsBypassPlayerLimit` - If true, admins can use `!forceready`, `!forceunready`, and `!mix_start` even when fewer than `MinimumReadyPlayers` are connected (default: false)
 - Prevents matches starting with AFK players
 
 ---

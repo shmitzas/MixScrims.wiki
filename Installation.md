@@ -137,7 +137,8 @@ Edit the generated configuration files:
   "MixScrims": {
     // Match requirements
     "MinimumReadyPlayers": 10,
-    "RequireAllConnectedPlayersToBeReady": true
+    "RequireAllConnectedPlayersToBeReady": true,
+    "AdminCommandsBypassPlayerLimit": false
   }
 }
 ```

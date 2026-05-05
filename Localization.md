@@ -10,6 +10,8 @@ MixScrims supports multiple languages through Swiftly's JSONC-based localization
 ```
 csgo/addons/swiftlys2/plugins/MixScrims/resources/translations/
 ├── en.jsonc          # English (default)
+├── pt-BR.jsonc       # Portuguese (Brazil)
+├── zh-CN.jsonc       # Simplified Chinese
 └── [cs2-lang].jsonc  # Your CS2-supported language
 ```
 
