@@ -30,6 +30,7 @@ Config file location: `csgo/addons/swiftlys2/plugins/MixScrims/config.jsonc`
 | `ChatAnnouncementTimers` | `object` | See [AnnouncementTimers](#announcementtimers-object) | Configuration for automated chat announcement intervals |
 | `CommandRemindersLocalization` | `array` | `["timeout", "ready", "invite"]` | List of localization keys for commands to remind players about |
 | `VoteKick` | `object` | See [VoteKickConfig](#votekickconfig-object) | Configuration for the in-game teammate vote kick system |
+| `Rtv` | `object` | See [RtvConfig](#rtvconfig-object) | Configuration for the warmup `!rtv` (rock the vote) command |
 | `AutoResetOnLeave` | `object` | See [AutoResetOnLeaveConfig](#autoresetonleaveconfig-object) | Configuration for automatically resetting the match when players leave |
 | `PunishPlayerLeaves` | `bool` | `false` | Enables the player leave punishment system |
 | `PlayerLeavePunishment` | `object` | See [LeavePunishment](#leavepunishment-object) | Configuration for player leave punishment settings |
@@ -150,6 +151,17 @@ Embed field configuration:
 
 > **How it works:** The initiating player automatically votes YES. All other teammates (excluding the target) must **unanimously** vote YES within the time limit for the kick to pass. Any NO vote immediately fails the vote. Bots automatically vote YES. Only one active vote per team is allowed at a time, but CT and T teams may each run a vote simultaneously.
 
+## RtvConfig Object
+
+| Variable | Type | Default | Description |
+|----------|------|---------|-------------|
+| `Enabled` | `bool` | `true` | Enables or disables the `!rtv` (and `!rockthevote` alias) command entirely. When `false` the alias is not registered and the primary command silently no-ops. |
+| `MinimumPlayersRequired` | `int` | `2` | Minimum number of non-bot players that must be connected before any RTV vote will be accepted. |
+| `MinimumVotesRequired` | `int` | `2` | Floor on the YES-vote threshold. The effective threshold is `max(MinimumVotesRequired, ceil(humans * VoteThresholdRatio))`. |
+| `VoteThresholdRatio` | `double` | `0.5` | Fraction of connected non-bot players whose YES votes are required to pass. With the default `0.5` and 5 humans the threshold is 3; with 6 humans it stays 3; with 7 humans it is 4. |
+
+> **How it works:** `!rtv` is only usable during Warmup. Each player can vote YES at most once; re-running the command yields an "already voted" message. Bots are excluded from both the voter set and the human count. When the threshold is reached the match transitions to the Map Voting phase via the standard `StartMapVotingPhase` flow. If a voter disconnects their vote is dropped and the threshold is re-checked against the new human count, which can immediately pass the RTV if enough humans left. The voter set is cleared on plugin reset, on Warmup map load, and after a successful RTV.
+
 ## Commands Object
 
 Dictionary of command configurations. Each command has a key (command name) and a `CommandInfo` object:
@@ -176,6 +188,7 @@ Dictionary of command configurations. Each command has a key (command name) and 
 | `ready` | _(none)_ | `r` | Marks player as ready |
 | `unready` | _(none)_ | `u`, `ur` | Marks player as unready |
 | `revote` | _(none)_ | `rv` | Allows player to change their map vote |
+| `rtv` | _(none)_ | `rockthevote` | Votes during warmup to restart the map vote (rock the vote, gated by `Rtv.Enabled`) |
 | `timeout` | _(none)_ | `pause` | Calls a team timeout |
 | `surrender` | _(none)_ | `gg` | Initiates team surrender vote |
 | `invite` | _(none)_ | `inv` | Sends Discord invite for more players |
