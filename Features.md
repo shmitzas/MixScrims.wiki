@@ -135,6 +135,7 @@ Automated timed reminders keep players informed:
 - **Ready Status Announcements** - Periodic updates on who needs to ready (configurable interval, default: 30s)
 - **Captain Announcements** - Regular reminders during captain selection phase (configurable interval, default: 30s)
 - **Command Reminders** - Helpful reminders about available commands like `!timeout`, `!ready`, `!invite` (configurable interval, default: 320s)
+- **Per-Phase Suppression** - Hide individual reminders during specific match phases via `HideCommandRemindersDuringPhases` (e.g., don't nag about `!ready` during a live match). See [Configuration](Configuration#hidecommandremindersduringphases-object).
 - **Customizable Intervals** - Each announcement type has independent timing controls
 - **Localized Reminders** - Specify which commands to remind about via localization keys
 - Automatically pauses when not relevant to current match state

@@ -28,7 +28,8 @@ Config file location: `csgo/addons/swiftlys2/plugins/MixScrims/config.jsonc`
 | `HideReadyStatusInCenterWhenReady`| `bool` | `false` | Hides CenterHTML display of ready/not ready players when a player is already ready |
 | `MovePlayersToSpecDuringTeamPicking` | `bool` | `true` | Moves unpicked players to spectator during the team picking phase |
 | `ChatAnnouncementTimers` | `object` | See [AnnouncementTimers](#announcementtimers-object) | Configuration for automated chat announcement intervals |
-| `CommandRemindersLocalization` | `array` | `["timeout", "ready", "invite"]` | List of localization keys for commands to remind players about |
+| `CommandRemindersLocalization` | `array` | `["timeout", "ready", "invite", "rtv"]` | List of localization keys for commands to remind players about |
+| `HideCommandRemindersDuringPhases` | `object` | See [HideCommandRemindersDuringPhases](#hidecommandremindersduringphases-object) | Per-reminder list of match phases in which the reminder is suppressed |
 | `VoteKick` | `object` | See [VoteKickConfig](#votekickconfig-object) | Configuration for the in-game teammate vote kick system |
 | `Rtv` | `object` | See [RtvConfig](#rtvconfig-object) | Configuration for the warmup `!rtv` (rock the vote) command |
 | `AutoResetOnLeave` | `object` | See [AutoResetOnLeaveConfig](#autoresetonleaveconfig-object) | Configuration for automatically resetting the match when players leave |
@@ -123,6 +124,23 @@ Embed field configuration:
 | `PlayersReadyStatus` | `int` | `30` | Interval (in seconds) for announcing player ready status in chat |
 | `CaptainsAnnouncements` | `int` | `30` | Interval (in seconds) for announcing captain-related information |
 | `CommandReminders` | `int` | `320` | Interval (in seconds) for sending command reminders to players |
+
+## HideCommandRemindersDuringPhases Object
+
+Maps each reminder key (from `CommandRemindersLocalization`) to a list of match phases in which that reminder should NOT be broadcast. Reminders absent from this dict are always broadcast. Unknown phase names are silently ignored, so it's safe to hand-edit `config.jsonc`.
+
+Phase names are `MatchState` enum values — see the [Phase Details](Match-Flow#phase-details) section on the Match Flow page for the full list of valid phases. Matching is case-insensitive.
+
+**Default:**
+
+```jsonc
+"HideCommandRemindersDuringPhases": {
+  "ready": ["PickingTeam", "KnifeRound", "Match", "Timeout"],
+  "rtv":   ["PickingTeam", "KnifeRound", "Match", "Timeout"]
+}
+```
+
+With the defaults, `!ready` and `!rtv` reminders are hidden during team picking, the knife round, the live match, and timeouts (neither command is usable in those phases). `!timeout` and `!invite` are always broadcast. If every reminder is suppressed for the current phase, no reminder message is sent that tick.
 
 ## LeavePunishment Object
 
