@@ -13,12 +13,12 @@ Config file location: `csgo/addons/swiftlys2/plugins/MixScrims/config.jsonc`
 | `FaceitLikeDamageControl` | `bool` | `true` | Reflects friendly fire damage back to the attacker (FACEIT-style) |
 | `MoveOverflowPlayersToSpec` | `bool` | `true` | Automatically moves extra players (beyond 10) to spectator |
 | `DisallowVotePreviousMaps` | `int` | `2` | Number of recently played maps to exclude from voting |
-| `DefaultVoteTimeSeconds` | `int` | `30` | Duration of the map voting phase in seconds |
+| `DefaultVoteTimeSeconds` | `int` | `30` | Duration of the map voting state in seconds |
 | `TimeoutDurationSeconds` | `int` | `60` | Duration of team timeouts in seconds |
 | `Timeouts` | `int` | `3` | Number of timeouts available per team |
 | `PreventNotPickedPlayersFromJoiningOngoingMatch` | `bool` | `false` | Prevents players who weren't picked from joining an ongoing match |
 | `KickPlayersNotInMatch` | `bool` | `false` | Automatically kicks players who are not participating in the match (not picked or spectating) |
-| `SkipTeamPicking` | `bool` | `false` | Skips the team picking phase and assigns teams randomly |
+| `SkipTeamPicking` | `bool` | `false` | Skips the team picking state and assigns teams randomly |
 | `AllowVolunteerCaptains` | `bool` | `false` | Allows players to volunteer themselves as captains |
 | `SkipMapVoting` | `bool` | `false` | Skips map voting and uses the first configured map |
 | `DisableCaptains` | `bool` | `false` | Completely disables the captain system |
@@ -26,10 +26,10 @@ Config file location: `csgo/addons/swiftlys2/plugins/MixScrims/config.jsonc`
 | `ShowReadyStatusInScoreboard` | `bool` | `true` | Displays player ready status in the scoreboard |
 | `ShowReadyStatusInCenterHtml` | `bool` | `true` | Displays player ready status in center HTML panel |
 | `HideReadyStatusInCenterWhenReady`| `bool` | `false` | Hides CenterHTML display of ready/not ready players when a player is already ready |
-| `MovePlayersToSpecDuringTeamPicking` | `bool` | `true` | Moves unpicked players to spectator during the team picking phase |
+| `MovePlayersToSpecDuringTeamPicking` | `bool` | `true` | Moves unpicked players to spectator during the team picking state |
 | `ChatAnnouncementTimers` | `object` | See [AnnouncementTimers](#announcementtimers-object) | Configuration for automated chat announcement intervals |
 | `CommandRemindersLocalization` | `array` | `["timeout", "ready", "invite", "rtv"]` | List of localization keys for commands to remind players about |
-| `HideCommandRemindersDuringPhases` | `object` | See [HideCommandRemindersDuringPhases](#hidecommandremindersduringphases-object) | Per-reminder list of match phases in which the reminder is suppressed |
+| `HideCommandRemindersDuringPhases` | `object` | See [HideCommandRemindersDuringPhases](#hidecommandremindersduringphases-object) | Per-reminder list of match states in which the reminder is suppressed |
 | `VoteKick` | `object` | See [VoteKickConfig](#votekickconfig-object) | Configuration for the in-game teammate vote kick system |
 | `Rtv` | `object` | See [RtvConfig](#rtvconfig-object) | Configuration for the warmup `!rtv` (rock the vote) command |
 | `AutoResetOnLeave` | `object` | See [AutoResetOnLeaveConfig](#autoresetonleaveconfig-object) | Configuration for automatically resetting the match when players leave |
@@ -127,9 +127,9 @@ Embed field configuration:
 
 ## HideCommandRemindersDuringPhases Object
 
-Maps each reminder key (from `CommandRemindersLocalization`) to a list of match phases in which that reminder should NOT be broadcast. Reminders absent from this dict are always broadcast. Unknown phase names are silently ignored, so it's safe to hand-edit `config.jsonc`.
+Maps each reminder key (from `CommandRemindersLocalization`) to a list of match states in which that reminder should NOT be broadcast. Reminders absent from this dict are always broadcast. Unknown state names are silently ignored, so it's safe to hand-edit `config.jsonc`.
 
-Phase names are `MatchState` enum values — see the [Match States](Match-Flow#match-states) table on the Match Flow page for the full list of valid phases. Matching is case-insensitive.
+State names are `MatchState` enum values — see the [Match States](Match-Flow#match-states) table on the Match Flow page for the full list of valid states. Matching is case-insensitive.
 
 **Default:**
 
@@ -140,7 +140,7 @@ Phase names are `MatchState` enum values — see the [Match States](Match-Flow#m
 }
 ```
 
-With the defaults, `!ready` and `!rtv` reminders are hidden during team picking, the knife round, the live match, and timeouts (neither command is usable in those phases). `!timeout` and `!invite` are always broadcast. If every reminder is suppressed for the current phase, no reminder message is sent that tick.
+With the defaults, `!ready` and `!rtv` reminders are hidden during team picking, the knife round, the live match, and timeouts (neither command is usable in those states). `!timeout` and `!invite` are always broadcast. If every reminder is suppressed for the current state, no reminder message is sent that tick.
 
 ## LeavePunishment Object
 
@@ -178,7 +178,7 @@ With the defaults, `!ready` and `!rtv` reminders are hidden during team picking,
 | `MinimumVotesRequired` | `int` | `2` | Floor on the YES-vote threshold. The effective threshold is `max(MinimumVotesRequired, ceil(humans * VoteThresholdRatio))`. |
 | `VoteThresholdRatio` | `double` | `0.5` | Fraction of connected non-bot players whose YES votes are required to pass. With the default `0.5` and 5 humans the threshold is 3; with 6 humans it stays 3; with 7 humans it is 4. |
 
-> **How it works:** `!rtv` is only usable during Warmup. Each player can vote YES at most once; re-running the command yields an "already voted" message. Bots are excluded from both the voter set and the human count. When the threshold is reached the match transitions to the Map Voting phase via the standard `StartMapVotingPhase` flow. If a voter disconnects their vote is dropped and the threshold is re-checked against the new human count, which can immediately pass the RTV if enough humans left. The voter set is cleared on plugin reset, on Warmup map load, and after a successful RTV.
+> **How it works:** `!rtv` is only usable during Warmup. Each player can vote YES at most once; re-running the command yields an "already voted" message. Bots are excluded from both the voter set and the human count. When the threshold is reached the match transitions to the Map Voting state via the standard `StartMapVotingPhase` flow. If a voter disconnects their vote is dropped and the threshold is re-checked against the new human count, which can immediately pass the RTV if enough humans left. The voter set is cleared on plugin reset, on Warmup map load, and after a successful RTV.
 
 ## Commands Object
 

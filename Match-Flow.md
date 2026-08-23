@@ -7,13 +7,13 @@ Warmup → Map Voting → Map Loading → Map Chosen → Captain Selection →
 Team Picking → Knife Round → Side Selection → Match → [Timeout/Surrender] → End
 ```
 
-Some phases can be skipped via configuration (see [Features](Features#phase-control-options)).
+Some states can be skipped via configuration (see [Features](Features#state-control-options)).
 
 ---
 
 ## Match States
 
-The full set of values in the `MatchState` enum. These are the exact string names accepted by config keys such as `HideCommandRemindersDuringPhases` (matching is case-insensitive). See the [Phase Details](#phase-details) section below for what each state does.
+The full set of values in the `MatchState` enum. These are the exact string names accepted by config keys such as `HideCommandRemindersDuringPhases` (matching is case-insensitive). See the [State Details](#state-details) section below for what each state does.
 
 | State | Description |
 |-------|-------------|
@@ -31,14 +31,14 @@ The full set of values in the `MatchState` enum. These are the exact string name
 
 ---
 
-## Phase Details
+## State Details
 
 ### 1. WARMUP
 
 **State:** `MatchState.Warmup`  
 **Config:** `warmup.cfg`
 
-The initial phase where players join and prepare for the match.
+The initial state where players join and prepare for the match.
 
 **What Happens:**
 - Players connect to the server
@@ -60,7 +60,7 @@ The initial phase where players join and prepare for the match.
 **Admin Actions:**
 - `!forceready` / `!fr` - Mark all players ready
 - `!forceunready` / `!fur` - Mark all players unready
-- `!mix_start` / `!start` - Force advance to next phase
+- `!mix_start` / `!start` - Force advance to next state
 - `!mix_reset` / `!reset` - Reset match to warmup
 
 **Transitions To:** Map Voting (or Team Picking if `SkipMapVoting` is true)
@@ -270,7 +270,7 @@ Winning knife round captain chooses which side to start on.
 **State:** `MatchState.Match`  
 **Config:** `match_start.cfg`
 
-The competitive match phase.
+The competitive match state.
 
 **What Happens:**
 - Full competitive CS2 match begins
@@ -441,7 +441,7 @@ Different configuration options affect the match flow:
 |--------------|----------------|
 | `SkipMapVoting: true` | Warmup → Team Picking (skips voting & map loading) |
 | `SkipTeamPicking: true` | Captain Selection → Knife Round (random teams) |
-| `DisableCaptains: true` | No captain selection phase (random or fixed teams) |
+| `DisableCaptains: true` | No captain selection state (random or fixed teams) |
 | `AllowVolunteerCaptains: true` | Players can volunteer before random selection |
 | `PunishPlayerLeaves: true` | Player disconnects trigger punishment in certain states |
 
@@ -464,5 +464,5 @@ See [API Integration](API-Integration) for details.
 
 **Related Pages:**
 - [Commands](Commands) - Commands available in each state
-- [Configuration](Configuration) - Configure phase behavior
+- [Configuration](Configuration) - Configure state behavior
 - [API Integration](API-Integration) - Monitor states programmatically

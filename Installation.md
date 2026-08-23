@@ -81,7 +81,7 @@ csgo/
 
 ### Step 3: Install Server Config Files
 
-MixScrims requires CS2 config files for each match phase.
+MixScrims requires CS2 config files for each match state.
 
 **Create directory:**
 ```
@@ -341,7 +341,7 @@ Enable detailed logging:
 
 ### Config Files Not Executing
 
-**Symptoms:** Server settings don't change during phases
+**Symptoms:** Server settings don't change during states
 
 **Solutions:**
 1. Verify configs exist in `csgo/cfg/mixscrims/`

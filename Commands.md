@@ -23,7 +23,7 @@ All commands support customizable aliases defined in configuration.
 | Command | Aliases | Description |
 |---------|---------|-------------|
 | `!mix_reset` | `!reset` | Reset match to warmup, clear all state |
-| `!mix_start` | `!start` | Force advance to next phase (bypasses ready checks) |
+| `!mix_start` | `!start` | Force advance to next state (bypasses ready checks) |
 | `!forceready` | `!fr` | Mark all players as ready |
 | `!forceunready` | `!fur` | Mark all players as unready |
 | `!captain <t/ct>` | `!cap`, `!capt` | Open menu to select captain for specified team |
@@ -55,7 +55,7 @@ Edit `config.jsonc` to customize commands:
 | Command | Aliases | Description |
 |---------|---------|-------------|
 | `!mix_reset` | `!reset` | Reset match to warmup, clear all state |
-| `!mix_start` | `!start` | Force advance to next phase (bypasses ready checks) |
+| `!mix_start` | `!start` | Force advance to next state (bypasses ready checks) |
 | `!forceready` | `!fr` | Mark all players as ready |
 | `!forceunready` | `!fur` | Mark all players as unready |
 | `!captain <t/ct>` | `!cap`, `!capt` | Open menu to select captain for specified team |

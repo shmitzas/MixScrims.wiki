@@ -14,7 +14,7 @@ The plugin handles the entire match lifecycle automatically:
 - **Knife Round** - Determine starting sides
 - **Competitive Match** - Full CS2 competitive rules
 
-Each phase transitions smoothly to the next, with clear announcements and instructions for players.
+Each state transitions smoothly to the next, with clear announcements and instructions for players.
 
 ### Team Timeout System
 Teams can call tactical timeouts during matches:
@@ -33,7 +33,7 @@ Teams can vote to end the match early:
 
 ### Vote Kick System
 Remove disruptive players from an active match through team consensus:
-- Available during the Match phase only
+- Available during the Match state only
 - Calling player nominates a teammate for removal
 - All other teammates must vote **Yes** to proceed — unanimous agreement required
 - A single **No** vote immediately cancels the kick
@@ -92,9 +92,9 @@ Fair side selection through skill-based competition:
 - Creates competitive atmosphere from the start
 
 ### Auto-Configuration
-Server automatically executes appropriate configs for each phase:
+Server automatically executes appropriate configs for each state:
 - `warmup.cfg` - Initial warmup and post-map-change warmup
-- `teampick.cfg` - Team picking phase
+- `teampick.cfg` - Team picking state
 - `knife_round.cfg` - Knife round specific settings
 - `match_start.cfg` - Competitive match configuration
 - `staging_overrides.cfg` - Test mode additions (bots, etc.)
@@ -105,7 +105,7 @@ All configs are fully customizable to match your server preferences.
 ### Highly Configurable
 Extensive JSON configuration with options for:
 - Match requirements (minimum players, ready requirements)
-- Phase control (skip map voting, skip team picking, disable captains)
+- State control (skip map voting, skip team picking, disable captains)
 - Captain selection timing (configurable delay)
 - Timeout and surrender settings
 - Discord webhook configuration
@@ -133,9 +133,9 @@ Default admin permission: `managemix` for all administrative commands.
 ### Chat Announcement System
 Automated timed reminders keep players informed:
 - **Ready Status Announcements** - Periodic updates on who needs to ready (configurable interval, default: 30s)
-- **Captain Announcements** - Regular reminders during captain selection phase (configurable interval, default: 30s)
+- **Captain Announcements** - Regular reminders during captain selection state (configurable interval, default: 30s)
 - **Command Reminders** - Helpful reminders about available commands like `!timeout`, `!ready`, `!invite` (configurable interval, default: 320s)
-- **Per-Phase Suppression** - Hide individual reminders during specific match phases via `HideCommandRemindersDuringPhases` (e.g., don't nag about `!ready` during a live match). See [Configuration](Configuration#hidecommandremindersduringphases-object).
+- **Per-State Suppression** - Hide individual reminders during specific match states via `HideCommandRemindersDuringPhases` (e.g., don't nag about `!ready` during a live match). See [Configuration](Configuration#hidecommandremindersduringphases-object).
 - **Customizable Intervals** - Each announcement type has independent timing controls
 - **Localized Reminders** - Specify which commands to remind about via localization keys
 - Automatically pauses when not relevant to current match state
@@ -145,7 +145,7 @@ Built-in localization system:
 - English, Portuguese (Brazilian), and Simplified Chinese included
 - Easy to add new languages
 - Color code support in messages
-- Consistent terminology across all phases
+- Consistent terminology across all states
 - All player-facing text is translatable
 
 See [Localization](Localization) for adding new languages.
@@ -154,7 +154,7 @@ See [Localization](Localization) for adding new languages.
 Full integration support for other Swiftly plugins via the `IMixScrims` interface:
 
 **Complete Match Control**
-- Monitor and set match states across all 11 phases (Warmup, MapVoting, MapLoading, MapChosen, PickingTeam, KnifeRound, PickingStartingSide, Match, Timeout, Ended, Reset)
+- Monitor and set match states across all 11 states (Warmup, MapVoting, MapLoading, MapChosen, PickingTeam, KnifeRound, PickingStartingSide, Match, Timeout, Ended, Reset)
 - Control entire match flow programmatically (start warmup, voting, picking, knife round, match)
 - Pause matches with timeout control for both teams
 - Force team surrenders or cancel matches programmatically
@@ -163,7 +163,7 @@ Full integration support for other Swiftly plugins via the `IMixScrims` interfac
 **Team & Player Management**
 - Set custom team names for CT and T sides
 - Assign specific players as team captains
-- Manage picked player lists during team selection phase
+- Manage picked player lists during team selection state
 - Control active player rosters during live matches
 - Force all players ready/unready states
 - Kick non-participating or unpicked players
@@ -183,9 +183,9 @@ The API enables complete external control while maintaining match integrity. Use
 
 See [API Integration](API-Integration) for complete documentation, method reference, and integration examples.
 
-## Phase Control Options
+## State Control Options
 
-MixScrims allows you to customize which phases run:
+MixScrims allows you to customize which states run:
 
 ### Skip Map Voting
 Set `SkipMapVoting: true` to bypass map voting and use:
@@ -194,7 +194,7 @@ Set `SkipMapVoting: true` to bypass map voting and use:
 - Useful for servers that want to set specific maps
 
 ### Skip Team Picking
-Set `SkipTeamPicking: true` to bypass team picking phase and use:
+Set `SkipTeamPicking: true` to bypass team picking state and use:
 - Random team assignment
 - Players stay on teams they join
 - Faster match starts
@@ -253,7 +253,7 @@ Multiple options for showing player ready states:
 - **Scoreboard Display** - Set `ShowReadyStatusInScoreboard: true` to show ready indicators next to player names
 - **Center HTML Panel** - Set `ShowReadyStatusInCenterHtml: true` for a central ready status widget
 - Both can be enabled simultaneously or disabled entirely
-- Provides visual feedback during warmup phase
+- Provides visual feedback during warmup state
 
 ### Ready Requirements
 Configure how matches start:
@@ -291,6 +291,6 @@ Configure how matches start:
 ---
 
 **Next Steps:**
-- Learn about [Match Flow](Match-Flow) to understand phase transitions
+- Learn about [Match Flow](Match-Flow) to understand state transitions
 - Review [Commands](Commands) for player and admin commands
 - Configure features in [Configuration](Configuration)

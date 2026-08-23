@@ -26,7 +26,7 @@
 | Topic | Description |
 |-------|-------------|
 | **[Features](Features)** | What the plugin can do |
-| **[Match Flow](Match-Flow)** | How matches progress through phases |
+| **[Match Flow](Match-Flow)** | How matches progress through states |
 | **[Localization](Localization)** | Multi-language support |
 | **[Building](Building)** | Build from source |
 | **[API Integration](API-Integration)** | Use the plugin API |

@@ -64,7 +64,7 @@ public class MyPlugin : BasePlugin
 MatchState currentState = _mixScrims.GetCurrentMatchState();
 ```
 
-Returns the current match phase:
+Returns the current match state:
 
 | State | Description |
 |-------|-------------|
@@ -135,7 +135,7 @@ Assigns specific players as team captains using their Steam ID64.
 _mixScrims.StartWarmup();
 ```
 
-Initiates the warmup phase where players ready up before match start.
+Initiates the warmup state where players ready up before match start.
 
 #### Start Map Voting
 ```csharp
@@ -149,7 +149,7 @@ Begins the map voting process, presenting the configured map pool to players.
 _mixScrims.StartTeamPicking();
 ```
 
-Initiates the team selection phase where captains pick players for their teams.
+Initiates the team selection state where captains pick players for their teams.
 
 #### Start Knife Round
 ```csharp
@@ -237,7 +237,7 @@ Controls whether new players can join during an active match. Automatically disa
 
 ---
 
-### Picked Players (Team Selection Phase)
+### Picked Players (Team Selection State)
 
 #### Counter-Terrorists Picked Players
 ```csharp
@@ -251,7 +251,7 @@ _mixScrims.AddPlayerToPickedCtPlayers(76561198012345678);
 _mixScrims.RemovePlayerFromPickedCtPlayers(76561198012345678);
 ```
 
-Manages the list of players selected for CT team during the picking phase.
+Manages the list of players selected for CT team during the picking state.
 
 #### Terrorists Picked Players
 ```csharp
@@ -265,7 +265,7 @@ _mixScrims.AddPlayerToPickedTPlayers(76561198087654321);
 _mixScrims.RemovePlayerFromPickedTPlayers(76561198087654321);
 ```
 
-Manages the list of players selected for T team during the picking phase.
+Manages the list of players selected for T team during the picking state.
 
 ---
 
@@ -393,7 +393,7 @@ public class CustomTeamPlugin : BasePlugin
         _mixScrims.SetCounterTerroristsTeamName("High Skill");
         _mixScrims.SetTerroristsTeamName("Medium Skill");
         
-        // Skip picking phase and start match
+        // Skip picking state and start match
         _mixScrims.StartKnifeRound();
     }
 }
@@ -538,7 +538,7 @@ _mixScrims.AddPlayerToPickedCtPlayers(steamId);
 ```
 
 ### Respect Match Integrity
-- Avoid state changes during critical phases (knife round, active rounds)
+- Avoid state changes during critical states (knife round, active rounds)
 - Use `SetMatchState()` sparingly - prefer built-in flow methods
 - Don't interrupt timeouts or surrender votes
 - Validate player counts before team operations

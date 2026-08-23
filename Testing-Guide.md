@@ -1,6 +1,6 @@
 # MixScrims Manual Testing Guide
 
-A structured reference for verifying correct plugin behaviour across every match phase, configuration permutation, and edge case. Work through sections at your own pace — each section is self-contained.
+A structured reference for verifying correct plugin behaviour across every match state, configuration permutation, and edge case. Work through sections at your own pace — each section is self-contained.
 
 ---
 
@@ -51,7 +51,7 @@ A structured reference for verifying correct plugin behaviour across every match
 
 ---
 
-## Section 2 — Warmup Phase
+## Section 2 — Warmup State
 
 **Goal:** Verify the ready system, player joining, and auto-balance.
 
@@ -66,8 +66,8 @@ A structured reference for verifying correct plugin behaviour across every match
 ### 2b — Minimum player threshold (`MinimumReadyPlayers`)
 
 **With `RequireAllConnectedPlayersToBeReady: false`:**
-- [ ] With `MinimumReadyPlayers: 4`, ready exactly 4 players → voting / next phase triggers immediately.
-- [ ] With 3 ready players, count stays at 3/4 — no phase transition.
+- [ ] With `MinimumReadyPlayers: 4`, ready exactly 4 players → voting / next state triggers immediately.
+- [ ] With 3 ready players, count stays at 3/4 — no state transition.
 - [ ] Admin command `!forceready` (`!fr`) marks all connected players ready and triggers transition.
 - [ ] Admin command `!forceunready` (`!fur`) unmarks everyone.
 
@@ -94,24 +94,24 @@ A structured reference for verifying correct plugin behaviour across every match
 
 ---
 
-## Section 3 — Admin Captain Assignment (pre-phase)
+## Section 3 — Admin Captain Assignment (pre-state)
 
 **Goal:** Confirm `!captain` sets captains before team picking starts.
 
 - [ ] Admin `!captain PlayerName t` → chat confirms "PlayerName set as T captain". `captainT` field populated.
 - [ ] Admin `!captain PlayerName ct` → confirms "PlayerName set as CT captain". `captainCt` field populated.
 - [ ] Setting captain for a player not on the server returns an error (invalid player).
-- [ ] Captains set this way survive through the MapChosen → TeamPicking transition (they are inserted into picked lists on phase start).
+- [ ] Captains set this way survive through the MapChosen → TeamPicking transition (they are inserted into picked lists on state start).
 
 ---
 
-## Section 4 — Map Voting Phase
+## Section 4 — Map Voting State
 
 **Goal:** Verify the map vote menu, vote registration, revote, and winner selection.
 
 ### 4a — Vote menu display
 
-- [ ] Phase transition shows `announcement.state_changed.map_voting` chat message.
+- [ ] State transition shows `announcement.state_changed.map_voting` chat message.
 - [ ] Each connected non-bot player receives the map voting menu.
 - [ ] Menu contains only maps with `CanBeVoted: true` that are not excluded by `DisallowVotePreviousMaps`.
 - [ ] Map order in menu is randomised on each vote start.
@@ -143,9 +143,9 @@ A structured reference for verifying correct plugin behaviour across every match
 
 ---
 
-## Section 5 — MapChosen / Post-Map-Load Ready Phase
+## Section 5 — MapChosen / Post-Map-Load Ready State
 
-**Goal:** Verify the second ready phase after the map loads.
+**Goal:** Verify the second ready state after the map loads.
 
 - [ ] After map load, state = `MapChosen`. Warmup config executes again.
 - [ ] Ready list is **empty** (previous warmup ready list cleared on reset).
@@ -157,13 +157,13 @@ A structured reference for verifying correct plugin behaviour across every match
 
 ---
 
-## Section 6 — Team Picking Phase (captain mode)
+## Section 6 — Team Picking State (captain mode)
 
 **Goal:** Validate the pick menu flow, alternation, and edge cases.
 
 **Config:** `SkipTeamPicking: false`, `DisableCaptains: false`
 
-### 6a — Phase start
+### 6a — State start
 
 - [ ] `teampick.cfg` executes.
 - [ ] Game pauses.
@@ -191,11 +191,11 @@ A structured reference for verifying correct plugin behaviour across every match
 
 ---
 
-## Section 7 — Knife Round Phase
+## Section 7 — Knife Round State
 
 **Goal:** Confirm knife-only config, winner detection, and side-selection prompt.
 
-### 7a — Phase start
+### 7a — State start
 
 - [ ] `knife_round.cfg` executes (knife only, no C4).
 - [ ] `playingCtPlayers` and `playingTPlayers` populated from `pickedCtPlayers` / `pickedTPlayers`.
@@ -230,7 +230,7 @@ A structured reference for verifying correct plugin behaviour across every match
 
 ---
 
-## Section 8 — Match Phase
+## Section 8 — Match State
 
 **Goal:** Validate in-match behaviour, halftime, and end-of-match reset.
 
@@ -406,12 +406,12 @@ A structured reference for verifying correct plugin behaviour across every match
 
 ## Section 12 — Player Disconnect Scenarios
 
-**Goal:** Verify graceful handling of disconnects in every phase.
+**Goal:** Verify graceful handling of disconnects in every state.
 
 ### 12a — Disconnect during Warmup / MapVoting / MapChosen
 
 - [ ] Ready player disconnects → removed from `readyPlayers`, ready count decrements.
-- [ ] Count falls below threshold → phase does **not** regress (no automatic un-start).
+- [ ] Count falls below threshold → state does **not** regress (no automatic un-start).
 - [ ] Player rejoins → treated as new joiner, must `!ready` again.
 
 ### 12b — Disconnect during Team Picking
@@ -599,15 +599,15 @@ A structured reference for verifying correct plugin behaviour across every match
 
 - [ ] After enough players ready in Warmup, state goes directly to `MapChosen` (no voting menu).
 - [ ] Server stays on the current map.
-- [ ] MapChosen ready phase starts normally.
+- [ ] MapChosen ready state starts normally.
 - [ ] `playedMaps` history still updated when match begins.
 
 ### 18b — `SkipTeamPicking: true`
 
-- [ ] After MapChosen ready phase, captains are still selected (random/volunteer).
+- [ ] After MapChosen ready state, captains are still selected (random/volunteer).
 - [ ] No pick menu shown; all players on CT/T at map start remain on those sides.
 - [ ] `MoveOverflowPlayersToSpec` still applies (excess players in spectator).
-- [ ] Knife round starts immediately after "team picking" phase.
+- [ ] Knife round starts immediately after "team picking" state.
 
 ### 18c — `DisableCaptains: true`
 
@@ -755,7 +755,7 @@ A structured reference for verifying correct plugin behaviour across every match
 
 ## Section 25 — Full End-to-End Run (Regression)
 
-**Goal:** Complete one full match from startup to post-match reset, using default config, verifying every phase transition in sequence.
+**Goal:** Complete one full match from startup to post-match reset, using default config, verifying every state transition in sequence.
 
 - [ ] **1. Startup** — Plugin loads, Warmup begins, `warmup.cfg` executes.
 - [ ] **2. Warmup** — 4+ players ready. State transitions to MapVoting.
