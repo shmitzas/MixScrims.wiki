@@ -129,7 +129,7 @@ Embed field configuration:
 
 Maps each reminder key (from `CommandRemindersLocalization`) to a list of match phases in which that reminder should NOT be broadcast. Reminders absent from this dict are always broadcast. Unknown phase names are silently ignored, so it's safe to hand-edit `config.jsonc`.
 
-Phase names are `MatchState` enum values — see the [Phase Details](Match-Flow#phase-details) section on the Match Flow page for the full list of valid phases. Matching is case-insensitive.
+Phase names are `MatchState` enum values — see the [Match States](Match-Flow#match-states) table on the Match Flow page for the full list of valid phases. Matching is case-insensitive.
 
 **Default:**
 

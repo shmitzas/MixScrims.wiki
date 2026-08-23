@@ -11,6 +11,26 @@ Some phases can be skipped via configuration (see [Features](Features#phase-cont
 
 ---
 
+## Match States
+
+The full set of values in the `MatchState` enum. These are the exact string names accepted by config keys such as `HideCommandRemindersDuringPhases` (matching is case-insensitive). See the [Phase Details](#phase-details) section below for what each state does.
+
+| State | Description |
+|-------|-------------|
+| `Warmup` | Players readying up |
+| `MapVoting` | Voting for map |
+| `MapLoading` | Map is loading |
+| `MapChosen` | Map loaded, players readying |
+| `PickingTeam` | Captains picking teams |
+| `KnifeRound` | Knife round active |
+| `PickingStartingSide` | Choosing sides after knife |
+| `Match` | Competitive match in progress |
+| `Timeout` | Team timeout active |
+| `Ended` | Match finished |
+| `Reset` | Match resetting |
+
+---
+
 ## Phase Details
 
 ### 1. WARMUP
