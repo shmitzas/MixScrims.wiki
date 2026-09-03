@@ -30,6 +30,7 @@
 | **[Localization](Localization)** | Multi-language support |
 | **[Building](Building)** | Build from source |
 | **[API Integration](API-Integration)** | Use the plugin API |
+| **[Events](Events)** | v2.x event reference for consumer plugins |
 | **[Contributing](Contributing)** | Contribute to the project |
 
 ---

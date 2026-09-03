@@ -1,0 +1,450 @@
+MixScrims 2.x exposes a set of C# events on `IMixScrims` so consumer plugins can react to state changes without polling. This page is the reference for every event; see [API Integration](API-Integration) for setup, snapshot queries, match flow drivers, and presentation suppression.
+
+## Overview
+
+- All events fire on the **main game thread** as a synchronous side-effect of the state mutation that triggered them.
+- Every event has a **matching snapshot query** on `IMixScrims` so consumers that hot-reload after an event fired can catch up without waiting for the next fire. See [API Integration — Snapshot Queries](API-Integration#snapshot-queries). The two [menu request](#menu-requests) events are the exception — they are transient requests, not state, so there is nothing to snapshot.
+- Unhandled exceptions inside a subscriber are **caught and logged** — a bad handler cannot crash MixScrims — but repeatedly-throwing handlers will show up in the plugin log as warnings.
+- Payloads are plain `Action<...>` delegates. When the natural payload has more than three fields, a dedicated record is used instead. Currently only `VoteKickCast` uses a record (`VoteKickCastEventArgs`).
+- MixScrims does **not** unsubscribe your handlers on plugin unload. Subscribe once in `UseSharedInterface` / `OnSharedInterfaceInjected` and unsubscribe explicitly in your `Unload`.
+
+---
+
+## Quick-start subscribe example
+
+```csharp
+using MixScrims.Contract;
+using SwiftlyS2.Shared.Players;
+
+public class MyPlugin : BasePlugin
+{
+    private IMixScrims? _mixScrims;
+
+    public override void UseSharedInterface(IInterfaceManager interfaceManager)
+    {
+        if (!interfaceManager.HasSharedInterface("MixScrims.API")) return;
+        _mixScrims = interfaceManager.GetSharedInterface<IMixScrims>("MixScrims.API");
+
+        _mixScrims.MatchStateChanged += OnMatchStateChanged;
+        _mixScrims.PlayerReadyChanged += OnPlayerReadyChanged;
+        _mixScrims.MatchEnded += OnMatchEnded;
+    }
+
+    public override void Unload()
+    {
+        if (_mixScrims != null)
+        {
+            _mixScrims.MatchStateChanged -= OnMatchStateChanged;
+            _mixScrims.PlayerReadyChanged -= OnPlayerReadyChanged;
+            _mixScrims.MatchEnded -= OnMatchEnded;
+        }
+    }
+
+    private void OnMatchStateChanged(MatchState oldState, MatchState newState)
+        => Logger.LogInformation("State: {Old} -> {New}", oldState, newState);
+
+    private void OnPlayerReadyChanged(ulong steamId, bool isReady)
+        => Logger.LogInformation("{SteamId} ready={IsReady}", steamId, isReady);
+
+    private void OnMatchEnded(Team winningTeam, int ctScore, int tScore)
+        => Logger.LogInformation("Match ended: winner={Winner} {Ct}:{T}", winningTeam, ctScore, tScore);
+}
+```
+
+---
+
+## Lifecycle events
+
+### `MatchStateChanged`
+
+```csharp
+event Action<MatchState, MatchState>? MatchStateChanged;
+```
+
+Fires when the match state transitions between two distinct `MatchState` values via the internal `SetMatchState` chokepoint. Not fired on no-op transitions.
+
+**Snapshot pair:** `GetCurrentMatchState()`
+
+### `PluginStateChanged`
+
+```csharp
+event Action<PluginState, PluginState>? PluginStateChanged;
+```
+
+Fires when the plugin operational mode changes between `Production` and `Staging`. Not fired on no-op transitions.
+
+**Snapshot pair:** `GetCurrentPluginState()`
+
+---
+
+## Ready system
+
+### `PlayerReadyChanged`
+
+```csharp
+event Action<ulong /* steamId */, bool /* isReady */>? PlayerReadyChanged;
+```
+
+Fires when a player's ready status changes during `Warmup` or `MapChosen`. Bots in TestMode are treated as implicitly ready and never fire this event. Fires once per player during `!forceready` / `!forceunready`.
+
+**Snapshot pair:** `GetReadyPlayers()`, `IsPlayerReady(steamId)`
+
+For a ready *counter*, use `GetEffectiveReadyCount()` / `GetPlayersRequiredToStart()` instead — bots are never in `GetReadyPlayers()`. See [Ready system](API-Integration#ready-system).
+
+---
+
+## Captains
+
+### `CaptainAssigned` / `CaptainRemoved`
+
+```csharp
+event Action<Team, ulong /* newCaptainSteamId */>? CaptainAssigned;
+event Action<Team, ulong /* oldCaptainSteamId */>? CaptainRemoved;
+```
+
+Fires whenever a captain slot is filled or vacated. If a captain is replaced, `CaptainRemoved` fires FIRST for the outgoing player, then `CaptainAssigned` fires for the incoming one. No-op assignments (same SteamID on the same team) don't refire either event.
+
+**Snapshot pair:** `GetCtCaptain()`, `GetTCaptain()`
+
+---
+
+## Team picking
+
+### `TeamPickingStarted`
+
+```csharp
+event Action<Team /* startingTeam */>? TeamPickingStarted;
+```
+
+Fires once at the start of the `PickingTeam` phase, after the coin toss picks which captain goes first.
+
+**Snapshot pair:** `GetActivePickingTeam()`
+
+### `PlayerPickedForTeam`
+
+```csharp
+event Action<Team, ulong /* pickedSteamId */, int /* pickIndex */>? PlayerPickedForTeam;
+```
+
+Fires whenever a player is added to a picked-team roster. `pickIndex` is the 1-based sequence within the whole picking phase; captains' implicit self-picks occupy indices 1 and 2.
+
+> **`pickedSteamId` is `0` when the pick was a bot.** Bots share SteamID 0 and cannot be identified through it. Treat this event as a *"the pool changed, re-read it"* trigger rather than an identity carrier — resolve who is still pickable through `GetUnpickedPlayerSlots()`, which is slot-keyed and includes bots. The roster is already updated by the time this fires.
+>
+> Before contract **v2.7.0** the event was suppressed entirely for bot picks, which left consumer-built pick menus rendering already-picked players for the rest of the phase.
+
+**Snapshot pair:** `GetPickedCtPlayers()`, `GetPickedTPlayers()`, `GetCurrentPickIndex()`, `GetUnpickedPlayers()`, `GetUnpickedPlayerSlots()`
+
+---
+
+## Map voting
+
+### `MapVotingStarted`
+
+```csharp
+event Action<IReadOnlyList<string> /* mapDisplayNames */, int /* deadlineSeconds */>? MapVotingStarted;
+```
+
+Fires once when the map voting phase opens. `mapDisplayNames` are in menu order; `deadlineSeconds` mirrors `DefaultVoteTimeSeconds`.
+
+**Snapshot pair:** `GetVoteableMapDisplayNames()`, `GetMapVoteSecondsRemaining()`
+
+### `MapVoteCast`
+
+```csharp
+event Action<ulong /* voterSteamId */, string /* mapDisplayName */, string? /* previousMapDisplayName */>? MapVoteCast;
+```
+
+Fires whenever a player casts (or changes) a map vote. `previousMapDisplayName` is null on first vote, populated on `!revote` / menu re-pick.
+
+**Snapshot pair:** `GetMapVoteTallies()`, `GetPlayerMapVote(steamId)`
+
+### `MapVotingEnded`
+
+```csharp
+event Action<string /* winningMapDisplayName */, int /* winningVoteCount */>? MapVotingEnded;
+```
+
+Fires once when the map vote closes. `winningVoteCount` is 0 when the winner was picked at random due to zero votes.
+
+---
+
+## Knife round + side selection
+
+### `KnifeRoundStarted`
+
+```csharp
+event Action? KnifeRoundStarted;
+```
+
+Fires once when the plugin transitions into `MatchState.KnifeRound`.
+
+### `KnifeRoundWon`
+
+```csharp
+event Action<Team /* winningTeam */>? KnifeRoundWon;
+```
+
+Fires when the knife round is decided.
+
+### `PickingStartingSideStarted`
+
+```csharp
+event Action<ulong /* winningCaptainSteamId */>? PickingStartingSideStarted;
+```
+
+**Snapshot pair:** `GetStartingSidePicker()` *(v2.6.0)*. Prefer driving the prompt from both — this event fires once and is skipped outright when the captain's player ref is stale, so an event-only consumer can miss the phase permanently. See [Starting side](API-Integration#starting-side).
+
+Fires when the winning captain's side-selection menu opens. **Does not fire** when `DisableCaptains` is true — subscribe to `StartingSideChosen` instead in that mode.
+
+### `StartingSideChosen`
+
+```csharp
+event Action<Team /* keepSide */>? StartingSideChosen;
+```
+
+Fires when the winning team's post-swap side is decided. `keepSide` is the side the winning team plays for the rest of the match.
+
+- **Captain path:** fires from `StayStartingSides` / `SwitchStartingSides` based on the captain's choice.
+- **Team-vote path (`DisableCaptains`):** fires from the same helper based on the winning team's majority vote.
+
+**Snapshot pair:** `GetMatchScore()` (reflects side assignment via `CTScoreTotal` / `TerroristScoreTotal` once rounds have played)
+
+---
+
+## Timeout
+
+### `TimeoutStarted`
+
+```csharp
+event Action<Team, int /* durationSeconds */>? TimeoutStarted;
+```
+
+Fires when a timeout actually goes live. Queued timeouts fire this event when they eventually run, not when they get queued.
+
+**Snapshot pair:** `GetActiveTimeoutTeam()`, `GetActiveTimeoutRemainingSeconds()`
+
+### `TimeoutTick`
+
+```csharp
+event Action<int /* remainingSeconds */>? TimeoutTick;
+```
+
+Fires once per second while a timeout is active, counting down from the timeout duration to 1. Does NOT fire at 0 — `TimeoutEnded` handles the transition.
+
+### `TimeoutEnded`
+
+```csharp
+event Action<Team /* endedTeam */>? TimeoutEnded;
+```
+
+Fires when the active timeout ends. Fires regardless of whether the plugin proceeds directly to another queued timeout or resumes the match.
+
+### `TimeoutVoteStarted` / `TimeoutVoteCast` / `TimeoutVoteResult`
+
+```csharp
+event Action<Team>? TimeoutVoteStarted;
+event Action<ulong /* voterSteamId */, bool /* voteYes */, Team>? TimeoutVoteCast;
+event Action<Team, bool /* passed */>? TimeoutVoteResult;
+```
+
+Fires around the timeout-vote menu flow. The caller's implicit YES vote is fired through `TimeoutVoteCast` immediately after `TimeoutVoteStarted` — you never have to reconstruct the initial `1` yes from the started event.
+
+**Snapshot pairs:** `GetRemainingTimeoutsCt()`, `GetRemainingTimeoutsT()`, plus `GetCurrentMatchState() == MatchState.Timeout`
+
+---
+
+## Surrender
+
+### `SurrenderVoteStarted` / `SurrenderVoteCast` / `SurrenderVoteResult`
+
+```csharp
+event Action<Team>? SurrenderVoteStarted;
+event Action<ulong /* voterSteamId */, bool /* voteYes */, Team>? SurrenderVoteCast;
+event Action<Team, bool /* passed */>? SurrenderVoteResult;
+```
+
+Same shape as the timeout vote family. The caller's implicit YES fires through `SurrenderVoteCast` immediately after `SurrenderVoteStarted`. On a passing vote, the plugin proceeds through its normal reset flow; no separate "surrendered" event is fired.
+
+**Snapshot pair:** `GetActiveSurrenderVoteTeam()`, `GetSurrenderVoteTally()`
+
+---
+
+## Vote kick
+
+### `VoteKickStarted`
+
+```csharp
+event Action<Team, ulong /* targetSteamId */, ulong /* initiatorSteamId */>? VoteKickStarted;
+```
+
+Fires when a vote kick opens. Fires only once even when both CT and T can run a vote simultaneously (each side gets its own event).
+
+### `VoteKickCast`
+
+```csharp
+event Action<VoteKickCastEventArgs>? VoteKickCast;
+```
+
+Fires whenever a vote is cast. Payload record:
+
+```csharp
+public sealed record VoteKickCastEventArgs(
+    Team Team,
+    ulong VoterSteamId,
+    bool VoteYes,
+    int CurrentYesCount,
+    int CurrentTotalCast,
+    int EligibleVotes);
+```
+
+The running tally in the payload lets consumers render a progress bar without a separate snapshot read.
+
+### `VoteKickResult`
+
+```csharp
+event Action<Team, bool /* passed */>? VoteKickResult;
+```
+
+Fires when a vote kick resolves. A passing vote is followed by the target player getting kicked.
+
+**Snapshot pair:** `GetVoteKickTargetCt()`, `GetVoteKickTargetT()`, `GetVoteKickTallyCt()`, `GetVoteKickTallyT()`
+
+---
+
+## Match end
+
+### `MatchEnded`
+
+```csharp
+event Action<Team /* winningTeam */, int /* ctScore */, int /* tScore */>? MatchEnded;
+```
+
+Fires once when the competitive match ends via CS2's `EventCsWinPanelMatch`. Scores are read from `Core.Game.MatchData.CTScoreTotal` and `TerroristScoreTotal`; winner is derived from the higher score. A draw (equal scores) yields `Team.None` and CT-first score ordering.
+
+**Snapshot pair:** `GetMatchScore()`
+
+---
+
+## Menu requests
+
+*(v2.1.0+)*
+
+MixScrims owns the `!captain` and `!volunteer_captain` chat commands — argument parsing plus the `managemix` permission gate on `!captain`. A consumer plugin cannot re-register those names without a command collision, so instead MixScrims **announces the request** and steps aside.
+
+**Both events are inert unless built-in menus are suppressed.** With suppression off, MixScrims handles the command itself exactly as it always has and neither event fires. Turn suppression on via `SetBuiltInMenusSuppressed(true)` or the `SuppressBuiltInMenus` config flag — see [API Integration — Presentation Suppression](API-Integration#presentation-suppression).
+
+Unlike every other event on this page, these are **transient requests rather than state changes**, so they have no snapshot pair. If your plugin loads after a request fired, the player simply retypes the command.
+
+### `CaptainMenuRequested`
+
+```csharp
+event Action<ulong /* adminSteamId */, Team? /* side */>? CaptainMenuRequested;
+```
+
+Fires when an admin runs `!captain` and **all** of the following hold:
+
+1. The sender is a live player (not console).
+2. `DisableCaptains` is `false`.
+3. Match state is `Warmup`, `MapLoading` or `MapChosen`.
+4. The `managemix` permission check passed (enforced by the command registration).
+5. If an argument was supplied it parsed as `t` or `ct`.
+6. At least one eligible (non-captain) player is on the server.
+7. `SuppressBuiltInMenus` is on.
+
+`side` is the parsed team for `!captain ct` / `!captain t`, or `null` for the **bare** `!captain` form (which is only accepted while suppression is on — see [Commands](Commands)). A `null` side means your picker should ask for the team as well as the player.
+
+**Terminate the flow at** `SetCtCaptain(steamId)` / `SetTCaptain(steamId)` — the admin-force setters, which is the right semantic here because `!captain` is an admin override.
+
+```csharp
+private void OnCaptainMenuRequested(ulong adminSteamId, Team? side)
+{
+    var admin = Core.PlayerManager.GetAllValidPlayers()
+        .FirstOrDefault(p => p.SteamID == adminSteamId);
+    if (admin == null) return;
+
+    // side == null -> ask for the team first, then the player.
+    ShowMyCaptainPicker(admin, side);
+}
+
+// ...later, when the admin clicks a name in your menu:
+// _mixScrims.SetCtCaptain(chosenSteamId);
+```
+
+### `VolunteerCaptainMenuRequested`
+
+```csharp
+event Action<ulong /* playerSteamId */, Team? /* side */>? VolunteerCaptainMenuRequested;
+```
+
+Fires when a player runs `!volunteer_captain` and the sender is valid, `DisableCaptains` is `false`, the match state is `Warmup` / `MapLoading` / `MapChosen`, any supplied argument parsed, and `SuppressBuiltInMenus` is on. `side` follows the same rule as above.
+
+**Terminate the flow at** [`VolunteerAsCaptain(steamId, team)`](API-Integration#volunteerascaptain), *not* `SetCtCaptain` / `SetTCaptain` — the volunteer driver runs the `AllowVolunteerCaptains` check, the slot-already-taken check, and the already-a-captain check, and messages the player in MixScrims' own localized strings when one fails. The force setters skip all of that.
+
+When `side` is non-null your handler can forward immediately, reproducing the unsuppressed behaviour in one line:
+
+```csharp
+private void OnVolunteerCaptainMenuRequested(ulong steamId, Team? side)
+{
+    if (side is { } team)
+    {
+        _mixScrims!.VolunteerAsCaptain(steamId, team);
+        return;
+    }
+
+    ShowMySideChooser(steamId); // -> VolunteerAsCaptain(steamId, chosenTeam)
+}
+```
+
+### `MapVoteMenuRequested`
+
+```csharp
+event Action<ulong /* playerSteamId */>? MapVoteMenuRequested;
+```
+
+Fires when a player runs `!revote`, the sender is valid, the match state is `MapVoting`, and `SuppressBuiltInMenus` is on.
+
+Without a handler `!revote` is a **silent no-op** under suppression — the built-in ballot is gated off and nothing replaces it. If your consumer closes each player's ballot once they cast (recommended, so a tally HUD sharing the anchor can show), this event is the only way back in.
+
+**Terminate the flow at** [`CastMapVote(steamId, mapDisplayName)`](API-Integration#castmapvote). MixScrims records the previous pick and raises `MapVoteCast` with it, so re-votes move the tally correctly.
+
+```csharp
+private void OnMapVoteMenuRequested(ulong steamId)
+{
+    // NextTick: the command is still on the stack when this fires.
+    Core.Scheduler.NextTick(() => OpenMapVoteMenu(steamId));
+}
+```
+
+This is the one open path that can arrive **without** a preceding `MapVotingStarted` — a consumer that attached mid-vote has no ballot cached. Re-read it from `GetVoteableMapDisplayNames()` (which returns the live ballot, not the full map pool) instead of no-opping on an empty cache.
+
+---
+
+## Payload record
+
+Only one event uses a dedicated payload record — the rest stay on plain `Action<...>` delegates.
+
+```csharp
+namespace MixScrims.Contract;
+
+public sealed record VoteKickCastEventArgs(
+    Team Team,
+    ulong VoterSteamId,
+    bool VoteYes,
+    int CurrentYesCount,
+    int CurrentTotalCast,
+    int EligibleVotes);
+```
+
+---
+
+## Deprecated / removed
+
+None. All v1.x methods on `IMixScrims` remain unchanged.
+
+---
+
+**Related Pages:**
+
+- [API Integration](API-Integration) — setup, snapshot queries, match flow drivers, presentation suppression, best practices
+- [Commands](Commands) — the chat commands behind the menu request events
+- [Match Flow](Match-Flow) — the state machine that emits these events

@@ -449,16 +449,24 @@ Different configuration options affect the match flow:
 
 ## State Monitoring
 
-Other plugins can monitor match states via the API:
+Other plugins can monitor match states via the API (v2.0.0+):
 
 ```csharp
-// Subscribe to state changes
-mixScrimsApi.MatchStateChanged += (oldState, newState) => {
-    Logger.LogInformation($"State: {oldState} → {newState}");
+using MixScrims.Contract;
+
+// Signature matches the shipped API — see Events for the full delegate list.
+_mixScrims.MatchStateChanged += (MatchState oldState, MatchState newState) =>
+{
+    Logger.LogInformation($"State: {oldState} -> {newState}");
 };
 ```
 
-See [API Integration](API-Integration) for details.
+The event delegate is `event Action<MatchState, MatchState>?`, so both handler arguments are the enum values in that order (old first, new second). Detach with `-=` in your `Unload` — MixScrims does not auto-unsubscribe.
+
+**See Also:**
+
+- [Events](Events) — full event reference (state, ready, captains, map voting, knife, timeout, surrender, vote kick, match end)
+- [API Integration](API-Integration) — snapshot queries and presentation suppression
 
 ---
 
