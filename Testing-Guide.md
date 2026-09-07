@@ -282,9 +282,10 @@ A structured reference for verifying correct plugin behaviour across every match
 - [ ] Caller auto-votes Yes.
 - [ ] Bots auto-vote Yes.
 - [ ] Vote progress shown in chat: "X yes, Y no out of Z".
-- [ ] All players vote Yes → timeout starts immediately (vote timer cancelled).
-- [ ] One player votes No → vote fails ("timeout vote failed" message), no pause.
-- [ ] Vote timer expires (`DefaultVoteTimeSeconds`) without all votes → vote fails.
+- [ ] Required votes shown equals team size − 1.
+- [ ] Team size − 1 Yes votes reached → timeout starts immediately (vote timer cancelled).
+- [ ] Two players vote No → vote fails immediately ("timeout vote failed" message), no pause.
+- [ ] Vote timer expires (`DefaultVoteTimeSeconds`) below the threshold → vote fails.
 
 **With team size ≤ 2:**
 - [ ] `!timeout` auto-passes without showing a menu.
@@ -328,9 +329,10 @@ A structured reference for verifying correct plugin behaviour across every match
 - [ ] Caller auto-votes Yes (1 yes from the start).
 - [ ] Bots auto-vote Yes.
 - [ ] Vote progress: "X yes, Y no out of Z" shown to team.
+- [ ] Required votes shown equals the full team size.
 - [ ] All Yes → `Surrender` state entered immediately, opposing team wins.
 - [ ] Any No → vote fails and announced, match continues.
-- [ ] Vote timer expires (`DefaultVoteTimeSeconds`) → vote processed as-is (majority Yes passes, otherwise fails).
+- [ ] Vote timer expires (`DefaultVoteTimeSeconds`) below unanimous → vote fails.
 
 **With team size ≤ 2:**
 - [ ] `!surrender` auto-passes without menu.

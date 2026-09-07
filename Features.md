@@ -18,7 +18,7 @@ Each state transitions smoothly to the next, with clear announcements and instru
 
 ### Team Timeout System
 Teams can call tactical timeouts during matches:
-- Requires majority team vote to activate
+- Requires team size − 1 Yes votes (all but one teammate must agree)
 - Configurable number of timeouts per team (default: 3)
 - Adjustable timeout duration (default: 60 seconds)
 - Vote initiated with `!timeout` or `!pause` command
@@ -26,7 +26,7 @@ Teams can call tactical timeouts during matches:
 
 ### Surrender System
 Teams can vote to end the match early:
-- Requires majority team vote
+- Unanimous — every player in the team must vote Yes
 - Ends match immediately if passed
 - Useful for unbalanced matches or when players need to leave
 - Initiated with `!surrender` or `!ff` command

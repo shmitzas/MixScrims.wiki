@@ -313,13 +313,13 @@ Team has called a tactical timeout.
 - Teams can discuss strategy
 - Timeout count decremented for calling team
 - Match resumes automatically when timeout expires
-- Requires majority team vote to initiate
+- Requires team size − 1 Yes votes to initiate
 
 **Timeout Rules:**
 - Each team gets 3 timeouts by default (configurable via `Timeouts`)
 - Each timeout lasts 60 seconds (configurable via `TimeoutDurationSeconds`)
 - Can only be called at round start
-- Requires majority team vote
+- Requires team size − 1 Yes votes (all but one teammate must agree)
 
 **Player Actions:**
 - Use timeout period for strategy discussion
@@ -339,13 +339,13 @@ Team has voted to surrender the match.
 
 **What Happens:**
 - Team initiates surrender vote
-- Majority of team must agree
+- Every player in the team must agree
 - Match ends immediately if vote passes
 - Opposing team wins
 - Match resets to warmup
 
 **Surrender Rules:**
-- Requires majority team vote
+- Unanimous team vote — a single No cancels it
 - Ends match immediately
 - No score requirements
 - Available at any point during match
