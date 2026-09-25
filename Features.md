@@ -87,6 +87,7 @@ Flexible team leader selection:
 Fair side selection through skill-based competition:
 - Knife-only warmup round
 - Winning team captain chooses starting side
+- Round clock running out (or a draw) picks a random winner, so the match never stalls
 - Options: `!stay` to keep sides or `!switch` to swap
 - Menu-based selection available
 - Creates competitive atmosphere from the start

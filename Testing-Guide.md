@@ -209,6 +209,7 @@ A structured reference for verifying correct plugin behaviour across every match
 - [ ] Confirm C4 is not given to T side (check `mp_give_player_c4 0`).
 - [ ] Players can only use knives; rifles/pistols not spawned.
 - [ ] Round ends by team elimination.
+- [ ] Let the round clock run out → "time ran out - the winner is picked at random" announcement, then the normal winner line and the side-pick prompt appear; the server does not stall (no `!mix_reset` needed).
 
 ### 7c — Side selection — Captain mode (`DisableCaptains: false`)
 
@@ -218,6 +219,7 @@ A structured reference for verifying correct plugin behaviour across every match
 - [ ] **Bot captain:** automatically selects "Switch" (hardcoded fallback).
 - [ ] Captain clicks **Stay** → `!stay` (`!st`) confirmed, match starts with current sides.
 - [ ] Captain clicks **Switch** → `!switch` (`!swap`) confirmed, teams swap sides, match starts.
+- [ ] Captain does not pick within 30 s → match starts on the current sides (Stay) and the Stay / Switch menu disappears from the captain's screen.
 - [ ] Captain disconnects during side selection → `StayStartingSides` fires automatically (no hang).
 
 ### 7d — Side selection — Team vote mode (`DisableCaptains: true`)
@@ -226,6 +228,7 @@ A structured reference for verifying correct plugin behaviour across every match
 - [ ] "Team vote started" announcement shown to all.
 - [ ] Players vote; majority wins (tied vote resolved by first-to-pass logic).
 - [ ] 30-second timer auto-resolves if not all players vote.
+- [ ] When the 30-second timer resolves the vote, the Stay / Switch menu disappears for every winning-team player who had not voted.
 - [ ] Each player's vote is recorded via `sideVotes` dict; duplicate vote attempt ignored.
 
 ---

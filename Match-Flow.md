@@ -225,6 +225,7 @@ Knife-only round to determine which team gets to choose starting side.
 - Match starts with knife-only restrictions
 - First round of the match
 - Team that wins the round gets to choose starting side
+- If the round clock runs out (or the round is drawn), a random team is declared the winner and side selection proceeds as normal
 - Winning captain gets side selection menu
 - Adds competitive element to match start
 
