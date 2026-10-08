@@ -188,6 +188,9 @@ A structured reference for verifying correct plugin behaviour across every match
 ### 6d — Non-captain player disconnects during picking
 
 - [ ] Player in the unpicked pool disconnects → removed from `pickedCtPlayers` / `pickedTPlayers`, remaining picks continue normally.
+- [ ] Player listed in the **open** pick menu disconnects → the captain's menu is rebuilt without them; no button for a player who already left.
+- [ ] The **last** unpicked player disconnects while the menu is open → the knife round starts on its own, without the captain clicking anything.
+- [ ] Two players connect with the **same in-game name** → both can be picked, and picking one does not consume the other's slot.
 
 ---
 
@@ -418,12 +421,15 @@ A structured reference for verifying correct plugin behaviour across every match
 - [ ] Ready player disconnects → removed from `readyPlayers`, ready count decrements.
 - [ ] Count falls below threshold → state does **not** regress (no automatic un-start).
 - [ ] Player rejoins → treated as new joiner, must `!ready` again.
+- [ ] Player who already voted for a map disconnects → that map's tally drops by one.
+- [ ] A new player connects into the leaver's slot and votes → their vote is counted as a first vote, not as a change of mind.
 
 ### 12b — Disconnect during Team Picking
 
 - [ ] Non-captain player disconnects → removed from `pickedCtPlayers` / `pickedTPlayers` if they were picked; picking continues.
 - [ ] **CT captain disconnects** → `captainCt = null`, `StartTeamPickingPhase()` restarts immediately with new random captain.
 - [ ] **T captain disconnects** → same for T side.
+- [ ] See 6d for the open-pick-menu cases.
 
 ### 12c — Disconnect during Knife Round
 
@@ -434,6 +440,8 @@ A structured reference for verifying correct plugin behaviour across every match
 ### 12d — Disconnect during PickingStartingSide
 
 - [ ] Winning captain (knife winner) disconnects → `StayStartingSides` auto-fires, match proceeds with current sides (no hang).
+- [ ] `DisableCaptains: true`, the last winning-team player who had not voted disconnects → the vote resolves immediately instead of running the 30s timer out.
+- [ ] `DisableCaptains: true`, a player votes and then disconnects → their vote no longer counts toward Switch/Stay or toward closing the vote.
 
 ### 12e — Disconnect during Match / Timeout
 

@@ -265,6 +265,8 @@ event Action<Team, bool /* passed */>? SurrenderVoteResult;
 
 Same shape as the timeout vote family. The caller's implicit YES fires through `SurrenderVoteCast` immediately after `SurrenderVoteStarted`. On a passing vote, the plugin proceeds through its normal reset flow; no separate "surrendered" event is fired.
 
+A disconnect can resolve the vote on its own: the electorate is re-sized against the remaining team, so the last outstanding voter leaving fires `SurrenderVoteResult` there and then rather than at timer expiry. The same holds for `TimeoutVoteResult`.
+
 **Snapshot pair:** `GetActiveSurrenderVoteTeam()`, `GetSurrenderVoteTally()`
 
 ---
@@ -305,7 +307,7 @@ The running tally in the payload lets consumers render a progress bar without a 
 event Action<Team, bool /* passed */>? VoteKickResult;
 ```
 
-Fires when a vote kick resolves. A passing vote is followed by the target player getting kicked.
+Fires when a vote kick resolves. A passing vote is followed by the target player getting kicked. Also fires with `passed: false` when the target disconnects mid-vote — there is nothing left to kick — and with `passed: true` when a disconnect leaves the remaining eligible voters already unanimous.
 
 **Snapshot pair:** `GetVoteKickTargetCt()`, `GetVoteKickTargetT()`, `GetVoteKickTallyCt()`, `GetVoteKickTallyT()`
 

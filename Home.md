@@ -30,7 +30,8 @@
 | **[Localization](Localization)** | Multi-language support |
 | **[Building](Building)** | Build from source |
 | **[API Integration](API-Integration)** | Use the plugin API |
-| **[Events](Events)** | v2.x event reference for consumer plugins |
+| **[Events](Events)** | Event reference for consumer plugins |
+| **[Replacing the Built-in UI](Replacing-The-Built-In-UI)** | Step-by-step: build a custom Panorama menu + HUD plugin |
 | **[Contributing](Contributing)** | Contribute to the project |
 
 ---

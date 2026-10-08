@@ -1,49 +1,17 @@
 MixScrims provides a comprehensive API for other Swiftly plugins to integrate with and control match functionality. The API allows external plugins to monitor match states, manage teams, control match flow, and interact with the player system.
 
-**Contract version:** `MixScrims.Contract` **v2.6.0** (plugin **v1.17.0+**).
-
-The v2.6.0 addition is:
-
-- **`GetStartingSidePicker()`** — snapshot pair for `PickingStartingSideStarted`, so the side prompt survives a missed event. See [Captains + team names](#captains--team-names).
-
-The v2.5.0 addition is:
-
-- **`GetEffectiveReadyCount()` / `GetPlayersRequiredToStart()`** — the bot-aware numerator/denominator pair behind MixScrims' own ready announcement. See [Ready system](#ready-system).
-
-The v2.4.0 addition is:
-
-- **`MapVoteMenuRequested`** — raised by `!revote` while menus are suppressed, so a consumer-owned ballot can be reopened. Without it `!revote` is a silent no-op under suppression. See [Events](Events).
-
-The v2.3.0 addition is:
-
-- **Slot-keyed pick surface** — `GetUnpickedPlayerSlots()` / `PickPlayerForTeamBySlot()`. Bots have SteamID `0`, so they are invisible to the SteamID-keyed pick methods even though MixScrims' own pick menu lists them. Required for `TestMode` lobbies. See [Picking bots](#picking-bots-slot-keyed-surface).
-
-The v2.2.0 addition is:
-
-- **`ChooseStartingSide`** — drive the post-knife-round side pick from your own UI. Works for both the captain-decides and `DisableCaptains` team-vote modes. See [ChooseStartingSide](#choosestartingside).
-
-The v2.1.0 additions are:
-
-- **Match flow drivers** — cast votes and drive team picking from your own UI, which is what makes menu suppression usable. Documented below in [Match Flow Drivers](#match-flow-drivers).
-- **Menu request events** — `CaptainMenuRequested` / `VolunteerCaptainMenuRequested`, so a consumer can own the `!captain` / `!volunteer_captain` UX without fighting command registration. See [Events](Events).
-
-The v2.0.0 additions are:
-
-- **Events** — react to state changes without polling. See [Events](Events) for the full reference.
-- **Snapshot queries** — read the same state a consumer would otherwise miss between events. Documented below in [Snapshot Queries](#snapshot-queries).
-- **Built-in presentation suppression** — replace MixScrims' in-game menus / center-HTML with your own UI. Documented below in [Presentation Suppression](#presentation-suppression).
-- **Config value getters** — read the currently-effective config for mode-aware rendering.
-
-Every method on the v1.x surface is preserved verbatim — v2.0.0, v2.1.0 and v2.2.0 are **backward-compatible additive releases**. The shared interface key stays `"MixScrims.API"`, so existing consumers keep working with zero code change.
+**Contract version:** `MixScrims.Contract` **v2.6.0** (plugin **v1.17.0+**). The shared interface key is `"MixScrims.API"` and the contract is additive only — an older consumer keeps working against a newer plugin with zero code change.
 
 **Key Capabilities:**
 - Monitor and control match states and flow
 - Manage team composition and captains
-- Control timeouts and surrenders  
+- Control timeouts and surrenders
 - Handle player assignments and punishment queues
+- Subscribe to lifecycle [events](Events) and read [snapshot queries](#snapshot-queries) instead of polling
+- [Suppress the built-in menus / center-HTML](#presentation-suppression) and render your own UI
+- Feed votes, team picks and side choices back in through the [match flow drivers](#match-flow-drivers)
+- Read the currently-effective config for mode-aware rendering
 - Integrate custom matchmaking or tournament systems
-- **New in v2.0.0** — subscribe to lifecycle events, read snapshot queries, and suppress the built-in UI
-- **New in v2.1.0** — feed votes and team picks back in from your own menus
 
 ---
 
@@ -367,8 +335,6 @@ Manages the queue of players who disconnected during a match and are awaiting pu
 
 ## Events
 
-*(v2.0.0+)*
-
 Consumer plugins can subscribe to lifecycle events instead of polling. The full reference lives on the dedicated [Events](Events) page; below is the summary and subscription pattern.
 
 ### Subscription pattern
@@ -443,9 +409,9 @@ public class MyPlugin : BasePlugin
 | `VoteKickCast` | `VoteKickCastEventArgs` — see below | Vote kick vote is cast |
 | `VoteKickResult` | `(Team team, bool passed)` | Vote kick resolves |
 | `MatchEnded` | `(Team winningTeam, int ctScore, int tScore)` | Competitive match ends via CS2 `EventCsWinPanelMatch` |
-| `CaptainMenuRequested` *(v2.1.0)* | `(ulong adminSteamId, Team? side)` | `!captain` passes validation **and** built-in menus are suppressed |
-| `VolunteerCaptainMenuRequested` *(v2.1.0)* | `(ulong playerSteamId, Team? side)` | `!volunteer_captain` passes validation **and** built-in menus are suppressed |
-| `MapVoteMenuRequested` *(v2.4.0)* | `(ulong playerSteamId)` | `!revote` passes validation **and** built-in menus are suppressed |
+| `CaptainMenuRequested` | `(ulong adminSteamId, Team? side)` | `!captain` passes validation **and** built-in menus are suppressed |
+| `VolunteerCaptainMenuRequested` | `(ulong playerSteamId, Team? side)` | `!volunteer_captain` passes validation **and** built-in menus are suppressed |
+| `MapVoteMenuRequested` | `(ulong playerSteamId)` | `!revote` passes validation **and** built-in menus are suppressed |
 
 `VoteKickCastEventArgs` (dedicated record because the payload has more than three fields):
 
@@ -465,8 +431,6 @@ See [Events](Events) for per-event semantics, ordering guarantees, and worked ex
 
 ## Snapshot queries
 
-*(v2.0.0+)*
-
 Every event has a matching snapshot query so consumers that connect / hot-reload AFTER the event fired can catch up without waiting for the next fire. All methods return sensible zero / empty values when the queried state isn't active — safe to call from any state.
 
 ### Ready system
@@ -474,10 +438,10 @@ Every event has a matching snapshot query so consumers that connect / hot-reload
 | Method | Returns |
 |--------|---------|
 | `IReadOnlyList<ulong> GetReadyPlayers()` | Currently-ready **human** players (SteamID64) |
-| `int GetEffectiveReadyCount()` *(v2.5.0)* | Ready count as the plugin counts it — **bots included** while `TestMode` is on |
+| `int GetEffectiveReadyCount()` | Ready count as the plugin counts it — **bots included** while `TestMode` is on |
 | `bool IsPlayerReady(ulong steamId)` | Whether the given SteamID is marked ready |
 | `int GetMinimumReadyPlayers()` | `MinimumReadyPlayers` config value (raw) |
-| `int GetPlayersRequiredToStart()` *(v2.5.0)* | Resolved denominator — honours `RequireAllConnectedPlayersToBeReady` and counts bots |
+| `int GetPlayersRequiredToStart()` | Resolved denominator — honours `RequireAllConnectedPlayersToBeReady` and counts bots |
 | `bool GetRequireAllConnectedPlayersToBeReady()` | Config flag of the same name |
 
 > **Building a ready counter?** Use **`GetEffectiveReadyCount()` / `GetPlayersRequiredToStart()`**. That pair is exactly what MixScrims prints in its own `announcement.ready_status` line, so your HUD can't disagree with chat.
@@ -492,7 +456,7 @@ Every event has a matching snapshot query so consumers that connect / hot-reload
 |--------|---------|
 | `ulong? GetCtCaptain()` | Current CT captain SteamID or null |
 | `ulong? GetTCaptain()` | Current T captain SteamID or null |
-| `ulong? GetStartingSidePicker()` *(v2.6.0)* | Captain entitled to pick the starting side, or null (captains disabled / bot picker / phase inactive) |
+| `ulong? GetStartingSidePicker()` | Captain entitled to pick the starting side, or null (captains disabled / bot picker / phase inactive) |
 | `string GetCtTeamName()` | Currently-set CT team display name (or `COUNTER-TERRORISTS` default) |
 | `string GetTTeamName()` | Currently-set T team display name (or `TERRORISTS` default) |
 
@@ -535,7 +499,7 @@ Every event has a matching snapshot query so consumers that connect / hot-reload
 |--------|---------|
 | `ulong? GetVoteKickTargetCt()` | CT vote-kick target or null. |
 | `ulong? GetVoteKickTargetT()` | T vote-kick target or null. |
-| `(int Yes, int Cast, int Eligible) GetVoteKickTallyCt()` | CT vote-kick tally. All three are 0 when idle. |
+| `(int Yes, int Cast, int Eligible) GetVoteKickTallyCt()` | CT vote-kick tally. All three are 0 when idle. `Eligible` is the team minus the kick target (initiator included), so it is also the pass threshold and `Cast` can never exceed it. Shrinks when an eligible voter disconnects mid-vote. |
 | `(int Yes, int Cast, int Eligible) GetVoteKickTallyT()` | T vote-kick tally. |
 
 ### Surrender vote
@@ -543,7 +507,7 @@ Every event has a matching snapshot query so consumers that connect / hot-reload
 | Method | Returns |
 |--------|---------|
 | `Team? GetActiveSurrenderVoteTeam()` | Team on the active surrender vote, or null. |
-| `(int Yes, int Cast, int Eligible) GetSurrenderVoteTally()` | Vote tally. `(0, 0, 0)` when idle. |
+| `(int Yes, int Cast, int Eligible) GetSurrenderVoteTally()` | Vote tally. `(0, 0, 0)` when idle. `Eligible` is the whole team, caller included — their implicit yes is already inside `Yes` and `Cast` — so it is both the unanimity threshold and a safe denominator. Shrinks when a voter disconnects mid-vote. |
 
 ### Localization pass-through
 
@@ -566,8 +530,6 @@ Every event has a matching snapshot query so consumers that connect / hot-reload
 ---
 
 ## Match flow drivers
-
-*(v2.1.0+)*
 
 Suppressing the built-in menus removes the only way a player could cast a vote or make a pick. These six drivers are the replacement input path.
 
@@ -650,15 +612,16 @@ The team is derived from `GetActivePickingTeam()` — you don't pass it, and you
 | Captain | `captainSteamId` isn't the captain of the active picking team |
 | Player | `pickedSteamId` unknown or disconnected |
 | Already picked | The player is already on either picked roster |
-| Name ambiguity | The picked player has an empty name, or a duplicate in-game name that would make the underlying name-based lookup route the pick to the wrong player |
+
+The pick is resolved by player slot, so two players sharing an in-game name are still picked
+correctly and independently. (Before 1.11.7 both drivers rejected such a player outright, and
+the built-in menu could hand both of their buttons to whichever one it found first.)
 
 **Fires on success:** `PlayerPickedForTeam(team, pickedSteamId, pickIndex)`, then either `KnifeRoundStarted` (picking complete) or nothing further (next captain is prompted).
 
 Contrast with `AddPlayerToPickedCtPlayers` / `AddPlayerToPickedTPlayers`, which append to the roster list and stop there — see the warning under [Picked Players](#picked-players-team-selection-state).
 
 ### Picking bots (slot-keyed surface)
-
-*(v2.3.0+)*
 
 ```csharp
 IReadOnlyList<int> GetUnpickedPlayerSlots();
@@ -714,8 +677,6 @@ Rejections also message the player in chat using MixScrims' own localized string
 **Fires on success:** `CaptainRemoved` (only if a captain was being replaced), then `CaptainAssigned(team, steamId)`.
 
 ### `ChooseStartingSide`
-
-*(v2.2.0+)*
 
 ```csharp
 void ChooseStartingSide(ulong steamId, bool stay);
@@ -785,65 +746,22 @@ private void OnMapVotingStarted(IReadOnlyList<string> ballot, int deadlineSecond
 
 ## Presentation suppression
 
-*(v2.0.0+)*
+Two opt-in flags let a consumer plugin replace MixScrims' in-game presentation with its own. Neither touches chat announcements, and neither changes match logic — only the `OpenMenuForPlayer` / `SendCenterHTML` call at each site is skipped.
 
-Consumer plugins that want to render the same information through a richer UI — a CustomHUD preset, an external dashboard, a Discord bot — can suppress the built-in in-game presentation entirely. Two levers, both opt-in.
+> **Building that consumer?** [Replacing the Built-in UI](Replacing-The-Built-In-UI) is the step-by-step walkthrough — MixScrims config, project scaffold, interface acquisition, all thirteen surfaces, and the failure modes. This section is the reference.
 
-### Config flags
+### The two levers
 
-Add either or both to your `config.jsonc`:
+| | Config (`config.jsonc`) | Runtime |
+|---|---|---|
+| Menus | `SuppressBuiltInMenus` — default `false` | `SetBuiltInMenusSuppressed(bool)` · `AreBuiltInMenusSuppressed()` |
+| Center-HTML | `SuppressBuiltInCenterHtml` — default `false` | `SetBuiltInCenterHtmlSuppressed(bool)` · `IsBuiltInCenterHtmlSuppressed()` |
 
-```jsonc
-{
-    "MixScrims": {
-        // Skip every Core.MenusAPI.OpenMenuForPlayer site — captain admin menu,
-        // knife-round side pick, map vote, team pick, surrender / timeout / vote-kick.
-        "SuppressBuiltInMenus": false,
+Config seeds each flag **once**, at MixScrims load. A runtime `SetBuiltIn*` call overrides it and is **sticky until MixScrims unloads** — a `config.jsonc` reload deliberately does not re-seed, so an unrelated config edit can't take the UI away from an attached consumer. Restoring it is the consumer's job, in its own `Unload`.
 
-        // Skip every SendCenterHTML broadcast — ready-status counter, timeout timer,
-        // vote-kick progress, surrender success banner.
-        "SuppressBuiltInCenterHtml": false
-    }
-}
-```
+Prefer the runtime call over the config flag: the flag suppresses unconditionally, including on a boot where the consumer failed to load.
 
-Both default to `false`. Neither suppresses chat announcements (the plugin still uses the chat prefix + colored keys) — the flags are strictly for menus and CenterHTML.
-
-### Runtime override
-
-The runtime API lets a consumer plugin flip suppression on / off after boot:
-
-```csharp
-void SetBuiltInMenusSuppressed(bool suppressed);
-void SetBuiltInCenterHtmlSuppressed(bool suppressed);
-bool AreBuiltInMenusSuppressed();
-bool IsBuiltInCenterHtmlSuppressed();
-```
-
-Runtime `SetBuiltIn*` calls override the config until MixScrims unloads. A config edit does NOT re-seed the flags — the runtime override is sticky.
-
-**Typical setup:**
-
-```csharp
-public override void OnSharedInterfaceInjected(IInterfaceManager interfaceManager)
-{
-    if (_mixScrims == null) return;
-    _mixScrims.SetBuiltInMenusSuppressed(true);
-    _mixScrims.SetBuiltInCenterHtmlSuppressed(true);
-}
-
-public override void Unload()
-{
-    // Optional: restore MixScrims' UI when your consumer unloads first.
-    if (_mixScrims != null)
-    {
-        _mixScrims.SetBuiltInMenusSuppressed(false);
-        _mixScrims.SetBuiltInCenterHtmlSuppressed(false);
-    }
-}
-```
-
-Menu sites gated by `SuppressBuiltInMenus`:
+### Menu sites gated by `SuppressBuiltInMenus`
 
 - Admin `!captain` selection menu
 - Knife-round side-picking menu (winner captain path)
@@ -854,22 +772,32 @@ Menu sites gated by `SuppressBuiltInMenus`:
 - Surrender vote menu
 - Vote kick menu
 
-> **Suppression changes two chat commands (v2.1.0).** While `SuppressBuiltInMenus` is on, `!captain` and `!volunteer_captain` stop acting and instead raise `CaptainMenuRequested` / `VolunteerCaptainMenuRequested` so your plugin can render the picker. Both commands also accept a **bare, arg-less form** in that mode (`side` arrives as `null`). Terminate those flows at `SetCtCaptain` / `SetTCaptain` and `VolunteerAsCaptain` respectively.
->
-> Consequence: enabling `SuppressBuiltInMenus` **without** a consumer plugin subscribed leaves `!captain` and `!volunteer_captain` inert — same as map voting, team picking and side selection already were under suppression. Suppression is only meaningful with a consumer attached.
-
-CenterHTML sites gated by `SuppressBuiltInCenterHtml`:
+### CenterHTML sites gated by `SuppressBuiltInCenterHtml`
 
 - Ready-status counter (`DisplayReadyAndNotReadyPlayersInCenterHtml`)
 - Timeout countdown (`BroadcastRemainingTimeoutTime`)
 - Vote-kick progress (`SendVoteKickProgressCenterHtml`)
 - Surrender success banner (`Surrender`)
 
+### Effect on `!captain`, `!volunteer_captain` and `!revote`
+
+These three menus are opened by a player command, so suppression **re-routes** them rather than dropping them. While `SuppressBuiltInMenus` is on, each command still runs its full validation chain and then raises a request event instead of opening MixScrims' menu:
+
+| Command | Event raised | Terminate your flow at |
+|---|---|---|
+| `!captain` | `CaptainMenuRequested(adminSteamId, side)` | `SetCtCaptain()` / `SetTCaptain()` |
+| `!volunteer_captain` | `VolunteerCaptainMenuRequested(playerSteamId, side)` | `VolunteerAsCaptain()` |
+| `!revote` | `MapVoteMenuRequested(playerSteamId)` | `CastMapVote()` |
+
+`!captain` and `!volunteer_captain` also accept a **bare, arg-less form** in that mode, which arrives as `side == null`.
+
+> Enabling `SuppressBuiltInMenus` **without** a consumer subscribed leaves all three commands inert — same as map voting, team picking and side selection already are under suppression. Suppression is only meaningful with a consumer attached.
+
 ---
 
 ## Usage Examples
 
-### Basic: React to state changes (v2.0.0)
+### Basic: React to state changes
 
 Instead of polling `GetCurrentMatchState()` on every command, subscribe to `MatchStateChanged`:
 
@@ -1178,17 +1106,14 @@ Logger.LogInfo($"T Players: {string.Join(", ", _mixScrims.GetPlayingTPlayers())}
 
 | Category | Methods / Events |
 |----------|------------------|
-| **v2.1.0 — Match flow drivers** | `CastMapVote()`, `CastTimeoutVote()`, `CastSurrenderVote()`, `CastVoteKickVote()`, `PickPlayerForTeam()`, `VolunteerAsCaptain()` — see [Match Flow Drivers](#match-flow-drivers) |
-| **v2.2.0 — Starting side driver** | `ChooseStartingSide()` — see [ChooseStartingSide](#choosestartingside) |
-| **v2.3.0 — Slot-keyed pick surface** | `GetUnpickedPlayerSlots()`, `PickPlayerForTeamBySlot()` — see [Picking bots](#picking-bots-slot-keyed-surface) |
-| **v2.4.0 — Map-vote menu request** | `MapVoteMenuRequested` — see [Events](Events) |
-| **v2.5.0 — Bot-aware ready counter** | `GetEffectiveReadyCount()`, `GetPlayersRequiredToStart()` — see [Ready system](#ready-system) |
-| **v2.6.0 — Starting-side snapshot** | `GetStartingSidePicker()` — see [Captains + team names](#captains--team-names) |
-| **v2.1.0 — Menu request events** | `CaptainMenuRequested`, `VolunteerCaptainMenuRequested` — see [Events](Events) |
-| **v2.0.0 — Events** | `MatchStateChanged`, `PluginStateChanged`, `PlayerReadyChanged`, `CaptainAssigned`, `CaptainRemoved`, `TeamPickingStarted`, `PlayerPickedForTeam`, `MapVotingStarted`, `MapVoteCast`, `MapVotingEnded`, `KnifeRoundStarted`, `KnifeRoundWon`, `PickingStartingSideStarted`, `StartingSideChosen`, `TimeoutStarted`, `TimeoutTick`, `TimeoutEnded`, `TimeoutVoteStarted`, `TimeoutVoteCast`, `TimeoutVoteResult`, `SurrenderVoteStarted`, `SurrenderVoteCast`, `SurrenderVoteResult`, `VoteKickStarted`, `VoteKickCast`, `VoteKickResult`, `MatchEnded` — see [Events](Events) |
-| **v2.0.0 — Snapshots** | `GetReadyPlayers()`, `IsPlayerReady()`, `GetMinimumReadyPlayers()`, `GetRequireAllConnectedPlayersToBeReady()`, `GetCtCaptain()`, `GetTCaptain()`, `GetCtTeamName()`, `GetTTeamName()`, `GetMatchScore()`, `GetMapVoteTallies()`, `GetVoteableMapDisplayNames()`, `GetMapVoteSecondsRemaining()`, `GetPlayerMapVote()`, `GetActivePickingTeam()`, `GetUnpickedPlayers()`, `GetCurrentPickIndex()`, `GetActiveTimeoutRemainingSeconds()`, `GetActiveTimeoutTeam()`, `GetRemainingTimeoutsCt()`, `GetRemainingTimeoutsT()`, `GetVoteKickTargetCt()`, `GetVoteKickTargetT()`, `GetVoteKickTallyCt()`, `GetVoteKickTallyT()`, `GetActiveSurrenderVoteTeam()`, `GetSurrenderVoteTally()`, `GetLocalizedString()` |
-| **v2.0.0 — Suppression** | `SetBuiltInMenusSuppressed()`, `SetBuiltInCenterHtmlSuppressed()`, `AreBuiltInMenusSuppressed()`, `IsBuiltInCenterHtmlSuppressed()` |
-| **v2.0.0 — Config getters** | `GetCaptainsEnabled()`, `GetSkipTeamPickingEnabled()`, `GetSkipMapVotingEnabled()`, `GetAllowVolunteerCaptainsEnabled()`, `GetTimeoutDurationSeconds()`, `GetTotalTimeoutsPerTeam()`, `GetDefaultVoteTimeSeconds()` |
+| **Match flow drivers** | `CastMapVote()`, `CastTimeoutVote()`, `CastSurrenderVote()`, `CastVoteKickVote()`, `PickPlayerForTeam()`, `VolunteerAsCaptain()` — see [Match Flow Drivers](#match-flow-drivers) |
+| **Starting side driver** | `ChooseStartingSide()` — see [ChooseStartingSide](#choosestartingside) |
+| **Slot-keyed pick surface** | `GetUnpickedPlayerSlots()`, `PickPlayerForTeamBySlot()` — see [Picking bots](#picking-bots-slot-keyed-surface) |
+| **Menu request events** | `CaptainMenuRequested`, `VolunteerCaptainMenuRequested`, `MapVoteMenuRequested` — see [Events](Events) |
+| **Events** | `MatchStateChanged`, `PluginStateChanged`, `PlayerReadyChanged`, `CaptainAssigned`, `CaptainRemoved`, `TeamPickingStarted`, `PlayerPickedForTeam`, `MapVotingStarted`, `MapVoteCast`, `MapVotingEnded`, `KnifeRoundStarted`, `KnifeRoundWon`, `PickingStartingSideStarted`, `StartingSideChosen`, `TimeoutStarted`, `TimeoutTick`, `TimeoutEnded`, `TimeoutVoteStarted`, `TimeoutVoteCast`, `TimeoutVoteResult`, `SurrenderVoteStarted`, `SurrenderVoteCast`, `SurrenderVoteResult`, `VoteKickStarted`, `VoteKickCast`, `VoteKickResult`, `MatchEnded` — see [Events](Events) |
+| **Snapshots** | `GetReadyPlayers()`, `GetEffectiveReadyCount()`, `IsPlayerReady()`, `GetMinimumReadyPlayers()`, `GetPlayersRequiredToStart()`, `GetRequireAllConnectedPlayersToBeReady()`, `GetCtCaptain()`, `GetTCaptain()`, `GetStartingSidePicker()`, `GetCtTeamName()`, `GetTTeamName()`, `GetMatchScore()`, `GetMapVoteTallies()`, `GetVoteableMapDisplayNames()`, `GetMapVoteSecondsRemaining()`, `GetPlayerMapVote()`, `GetActivePickingTeam()`, `GetUnpickedPlayers()`, `GetCurrentPickIndex()`, `GetActiveTimeoutRemainingSeconds()`, `GetActiveTimeoutTeam()`, `GetRemainingTimeoutsCt()`, `GetRemainingTimeoutsT()`, `GetVoteKickTargetCt()`, `GetVoteKickTargetT()`, `GetVoteKickTallyCt()`, `GetVoteKickTallyT()`, `GetActiveSurrenderVoteTeam()`, `GetSurrenderVoteTally()`, `GetLocalizedString()` |
+| **Suppression** | `SetBuiltInMenusSuppressed()`, `SetBuiltInCenterHtmlSuppressed()`, `AreBuiltInMenusSuppressed()`, `IsBuiltInCenterHtmlSuppressed()` |
+| **Config getters** | `GetCaptainsEnabled()`, `GetSkipTeamPickingEnabled()`, `GetSkipMapVotingEnabled()`, `GetAllowVolunteerCaptainsEnabled()`, `GetTimeoutDurationSeconds()`, `GetTotalTimeoutsPerTeam()`, `GetDefaultVoteTimeSeconds()` |
 | **State Management** | `GetCurrentMatchState()`, `SetMatchState()`, `GetCurrentPluginState()`, `SetPluginState()` |
 | **Team Configuration** | `SetCounterTerroristsTeamName()`, `SetTerroristsTeamName()`, `SetCtCaptain()`, `SetTCaptain()` |
 | **Match Flow** | `StartWarmup()`, `StartMapVoting()`, `StartTeamPicking()`, `StartKnifeRound()`, `StartMatch()`, `CancelMatch()`, `ChangeMap()` |
