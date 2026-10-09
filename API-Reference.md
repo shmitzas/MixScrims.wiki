@@ -11,7 +11,7 @@ This page describes the surface. For why it is shaped this way see [API Integrat
 | Key | `"MixScrims.API"` |
 | Interface | `MixScrims.Contract.IMixScrims` |
 | Contract assembly | `csgo/addons/swiftlys2/plugins/MixScrims/resources/exports/MixScrims.Contract.dll` |
-| Members | 30 events, 90 methods |
+| Members | 30 events, 94 methods |
 
 `IMixScrims` implements `IDisposable`. MixScrims owns the instance and disposes it; a consumer releases its reference and nothing more.
 
@@ -28,7 +28,7 @@ Most members resolve a player through a CS2 native, so they require the game thr
 | Everything not listed below | **Required** |
 | `GetMapVoteTallies()` · `GetVoteableMapDisplayNames()` · `GetMapVoteSecondsRemaining()` | Not required — they read no native state; the first two snapshot before returning |
 | `SetBuiltInMenusSuppressed()` · `SetBuiltInCenterHtmlSuppressed()` · `AreBuiltInMenusSuppressed()` · `IsBuiltInCenterHtmlSuppressed()` | Not required — plain managed fields. These must not be marshalled: a deferred *enable* leaves a tick in which a built-in menu can still open, and a deferred *disable* in `Unload` may be dropped by the scheduler |
-| `SetPhaseProgressionHeld()` · `IsPhaseProgressionHeld()` | Not required — a plain managed field, with the same don't-marshal rule: a deferred *enable* leaves a window in which MixScrims still advances a phase |
+| `SetPhaseProgressionHeld()` · `IsPhaseProgressionHeld()` · `SetNextPickingTeam()` · `GetNextPickingTeam()` | Not required — a plain managed field, with the same don't-marshal rule: a deferred write loses the race against the decision it is meant to change, a phase already advanced or a coin toss already rolled |
 | The six [match flow drivers](#match-flow-drivers) | Not required — guards run inline, the handler is deferred to the next game tick |
 
 **`VolunteerAsCaptain`, `SetCtCaptain(ulong)` and `SetTCaptain(ulong)` are not drivers in this sense — they run synchronously and require the game thread.**
@@ -178,6 +178,7 @@ Every event has a matching read here. All return zero / empty values outside the
 | `IReadOnlyList<ulong> GetUnpickedPlayers()` | Still-unpicked SteamIDs. **Excludes bots** (SteamID `0`) |
 | `IReadOnlyList<int> GetUnpickedPlayerSlots()` | Still-unpicked player slots (`IPlayer.PlayerID`), **bots included** |
 | `int GetCurrentPickIndex()` | 1-based pick counter; captains' self-picks are 1 and 2. `0` outside the phase |
+| `Team? GetNextPickingTeam()` | The pending pick-order override, or null when the next phase will toss for it. See [Flow control](#flow-control) |
 
 ### Timeout
 
@@ -319,6 +320,8 @@ Runs the full pick pipeline: appends to the picked roster, increments the pick i
 
 The pick resolves by player slot once the guards pass, so two players sharing an in-game name are picked independently.
 
+The guards run twice. The table above is checked inline, on the calling thread; the match state, the turn and the duplicate check are then re-run on the game tick that applies the pick, immediately before the roster mutation. Two picks made in the same instant therefore cannot both land — the first one applies, and the second is dropped and logged, because by then it is no longer that team's turn. A dropped pick raises no event and does not advance the pick index.
+
 Raises `PlayerPickedForTeam`, then `KnifeRoundStarted` if that pick completed the rosters.
 
 ### `PickPlayerForTeamBySlot`
@@ -403,7 +406,34 @@ The rosters a completed pick ladder seals — picked players promoted to playing
 
 **While held you own every transition, and leaving the flag set strands the match.** Clear it in `Unload`.
 
+**Releasing the hold does not re-run the decision it blocked.** The ready check is edge-triggered by `!ready`, `!unready` and disconnects, so a lobby that readied up while held stays exactly where it is after `SetPhaseProgressionHeld(false)`. `ForceAllPlayersToReady()` is not a usable nudge — it only adds players who are not already ready, so against a fully-ready lobby it does nothing at all. Drive the next phase explicitly with `StartMapVoting()` or `StartTeamPicking()`.
+
 Leaving the knife round's restart armed is deliberate: parking it with no MixScrims phase left to release it is a permanent server freeze. Drive the next phase from the `round_end` you ended the round with, rather than letting it replay.
+
+Safe to call from any thread, and **must not** be marshalled — see [Thread affinity](#thread-affinity).
+
+### `SetNextPickingTeam` / `GetNextPickingTeam`
+
+```csharp
+void SetNextPickingTeam(Team? team);
+Team? GetNextPickingTeam();
+```
+
+Decides which captain picks first in the next team-picking phase, instead of the coin toss MixScrims would otherwise run. Pass `Team.CT` or `Team.T` to force a pick order, or `null` to restore the toss.
+
+| Guard | Behaviour |
+|-------|-----------|
+| `Team.CT` / `Team.T` | Sets the override |
+| `null` | Clears the override; the next phase tosses for it |
+| Anything else, including `Team.None` | No-op, logged as a warning. The pending value is left as it was — `null` is the only spelling of "clear" |
+
+**One-shot.** The value is consumed and cleared by the next phase that reaches the toss, so set it again before every draft it should apply to. That is deliberate: a consumer that stops running without clearing it costs one biased toss rather than pinning every toss for the rest of the session. `GetNextPickingTeam()` reads `null` once it has been consumed.
+
+It applies to **every** way the phase opens, not only `StartTeamPicking()`: the ready check that enters picking and the captain disconnect that restarts the draft both run the same toss. That is the case that matters most — a captain leaving mid-draft restarts the phase, and without this the restart would silently re-roll a pick order the consumer had already announced.
+
+A phase that aborts before the toss leaves the value pending for the next real draft rather than burning it: no captains could be drawn, or `SkipTeamPicking` / `DisableCaptains` sent it down the auto-assign path. Cancelling or resetting the match clears it.
+
+With no override set, the toss is unchanged.
 
 Safe to call from any thread, and **must not** be marshalled — see [Thread affinity](#thread-affinity).
 
@@ -468,10 +498,14 @@ Three menus are opened by a player command, so suppression re-routes them rather
 | `void StartWarmup()` | Enters the warmup state |
 | `void StartMapVoting()` | Opens map voting for the configured map pool |
 | `void StartTeamPicking()` | Enters team selection. The first pick goes to a random team |
-| `void StartKnifeRound()` | Starts the knife round |
+| `void StartKnifeRound()` | Starts the knife round. Out of team picking it also seals the pick rosters; from any other state it leaves them untouched |
 | `void StartMatch()` | Starts the competitive match with live rounds and scoring |
 | `void CancelMatch()` | Cancels the current match and resets match state |
 | `void ChangeMap(string mapName = "", string workshopId = "")` | Changes map. Pass `mapName` for an official map or `workshopId` for a workshop map |
+
+**`StartKnifeRound()` seals the pick rosters only when it follows team picking.** Picked players are promoted to playing and latched for the rest of the match. From any other state it runs the knife round and leaves the rosters alone, so a knife round staged elsewhere — a captain election before picking — does not consume the pick phase that follows. To run one with no plugin-side flow at all, call `SetMatchState(MatchState.KnifeRound)` and exec the knife cfg yourself.
+
+**After a match, reset before changing map: `CancelMatch()` then `ChangeMap(...)`.** Only the reset clears the playing rosters, captains and ready list, so `ChangeMap()` on its own carries the finished match's rosters onto the new map. The state is safe either way — a map change out of `Ended` comes up in `Warmup` rather than carrying `Ended` across, where RTV and `!ready` are both inert.
 
 ## Team configuration
 
@@ -496,7 +530,7 @@ Three menus are opened by a player command, so suppression re-routes them rather
 
 | Member | Behaviour |
 |--------|-----------|
-| `void ForceAllPlayersToReady()` | Marks every player ready |
+| `void ForceAllPlayersToReady()` | Marks every player ready. Only adds players who are not already ready, so against a fully-ready lobby it does nothing |
 | `void ForceAllPlayersToUnready()` | Clears every ready mark |
 | `void KickNotPlayingPlayers(string? reason = "")` | Kicks every connected human absent from both playing rosters. Bots are skipped — they all read SteamID `0` |
 | `void KickNotPickedPlayers(string? reason = "")` | Kicks every connected human absent from both picked rosters. Bots are skipped |
@@ -548,10 +582,10 @@ The queue holds players who disconnected during a match and are awaiting the con
 | **Menu request events** (3) | `CaptainMenuRequested`, `VolunteerCaptainMenuRequested`, `MapVoteMenuRequested` |
 | **Deferred match flow drivers** (6, across 7 methods) | `CastMapVote()`, `CastTimeoutVote()`, `CastSurrenderVote()`, `CastVoteKickVote()`, `PickPlayerForTeam()`, `PickPlayerForTeamBySlot()`, `ChooseStartingSide()` |
 | **Synchronous captain setters** (3) | `VolunteerAsCaptain()`, `SetCtCaptain()`, `SetTCaptain()` |
-| **Snapshot queries** (30) | `GetReadyPlayers()`, `GetEffectiveReadyCount()`, `IsPlayerReady()`, `GetMinimumReadyPlayers()`, `GetPlayersRequiredToStart()`, `GetRequireAllConnectedPlayersToBeReady()`, `GetCtCaptain()`, `GetTCaptain()`, `GetStartingSidePicker()`, `GetCtTeamName()`, `GetTTeamName()`, `GetMatchScore()`, `GetMapVoteTallies()`, `GetVoteableMapDisplayNames()`, `GetMapVoteSecondsRemaining()`, `GetPlayerMapVote()`, `GetActivePickingTeam()`, `GetUnpickedPlayers()`, `GetUnpickedPlayerSlots()`, `GetCurrentPickIndex()`, `GetActiveTimeoutRemainingSeconds()`, `GetActiveTimeoutTeam()`, `GetRemainingTimeoutsCt()`, `GetRemainingTimeoutsT()`, `GetVoteKickTargetCt()`, `GetVoteKickTargetT()`, `GetVoteKickTallyCt()`, `GetVoteKickTallyT()`, `GetActiveSurrenderVoteTeam()`, `GetSurrenderVoteTally()` |
+| **Snapshot queries** (31) | `GetReadyPlayers()`, `GetEffectiveReadyCount()`, `IsPlayerReady()`, `GetMinimumReadyPlayers()`, `GetPlayersRequiredToStart()`, `GetRequireAllConnectedPlayersToBeReady()`, `GetCtCaptain()`, `GetTCaptain()`, `GetStartingSidePicker()`, `GetCtTeamName()`, `GetTTeamName()`, `GetMatchScore()`, `GetMapVoteTallies()`, `GetVoteableMapDisplayNames()`, `GetMapVoteSecondsRemaining()`, `GetPlayerMapVote()`, `GetActivePickingTeam()`, `GetUnpickedPlayers()`, `GetUnpickedPlayerSlots()`, `GetCurrentPickIndex()`, `GetNextPickingTeam()`, `GetActiveTimeoutRemainingSeconds()`, `GetActiveTimeoutTeam()`, `GetRemainingTimeoutsCt()`, `GetRemainingTimeoutsT()`, `GetVoteKickTargetCt()`, `GetVoteKickTargetT()`, `GetVoteKickTallyCt()`, `GetVoteKickTallyT()`, `GetActiveSurrenderVoteTeam()`, `GetSurrenderVoteTally()` |
 | **Localization** (1) | `GetLocalizedString()` |
 | **Suppression** (4) | `SetBuiltInMenusSuppressed()`, `SetBuiltInCenterHtmlSuppressed()`, `AreBuiltInMenusSuppressed()`, `IsBuiltInCenterHtmlSuppressed()` |
-| **Flow control** (2) | `SetPhaseProgressionHeld()`, `IsPhaseProgressionHeld()` |
+| **Flow control** (4) | `SetPhaseProgressionHeld()`, `IsPhaseProgressionHeld()`, `SetNextPickingTeam()`, `GetNextPickingTeam()` |
 | **Config getters** (7) | `GetCaptainsEnabled()`, `GetSkipTeamPickingEnabled()`, `GetSkipMapVotingEnabled()`, `GetAllowVolunteerCaptainsEnabled()`, `GetTimeoutDurationSeconds()`, `GetTotalTimeoutsPerTeam()`, `GetDefaultVoteTimeSeconds()` |
 | **State management** (4) | `GetCurrentMatchState()`, `SetMatchState()`, `GetCurrentPluginState()`, `SetPluginState()` |
 | **Match flow control** (7) | `StartWarmup()`, `StartMapVoting()`, `StartTeamPicking()`, `StartKnifeRound()`, `StartMatch()`, `CancelMatch()`, `ChangeMap()` |

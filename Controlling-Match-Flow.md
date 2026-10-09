@@ -62,6 +62,16 @@ Per-driver guards and rejection reasons: [API Reference — Match flow drivers](
 
 `PickingStartingSideStarted` **never fires** with captains disabled — there is no captain to prompt. It is also raised exactly once, and is skipped entirely if the captain's player reference went stale across the knife-round restart. Back it up with `GetStartingSidePicker()` when you observe `MatchStateChanged(_, PickingStartingSide)`, read on the tick *after* the state change (the state is set before the winning captain is assigned), and make your prompt idempotent so whichever path lands first wins.
 
+---
+
+## Three calls that do less than they look
+
+**`StartKnifeRound()` seals the pick rosters — but only out of team picking.** At the end of the pick phase it promotes the picked rosters to the playing ones and latches them for the match. From anywhere else it runs the knife round and leaves the rosters untouched, so a knife round staged earlier — a captain election before picking, say — does not consume the pick phase that follows. For a knife round with no plugin-side flow at all, call `SetMatchState(MatchState.KnifeRound)` and exec the knife cfg yourself.
+
+**After a match, reset before changing map: `CancelMatch()` then `ChangeMap(...)`.** Only the reset clears the playing rosters, captains and ready list; `ChangeMap()` alone carries the finished match's rosters onto the new map. The state itself is safe either way — a map change out of `Ended` comes up in `Warmup`, not `Ended`, where RTV and `!ready` are both inert.
+
+**Releasing `SetPhaseProgressionHeld(false)` does not re-run the decision it blocked.** The ready check is edge-triggered by `!ready`, `!unready` and disconnects, so a lobby that readied up while you held it stays exactly where it is on release. `ForceAllPlayersToReady()` will not nudge it — it only adds players who are not already ready, so against a fully-ready lobby it does nothing at all. Call `StartMapVoting()` or `StartTeamPicking()` yourself.
+
 ## Call on the game thread
 
 Most of `IMixScrims` resolves a player through a CS2 native. Off the game thread that is an access violation which takes the whole server down, and a `try`/`catch` around your call cannot contain it. Anything arriving from outside the game loop is off-thread — an HTTP callback, a `Task.Run` body, a Discord gateway event, an RCON reply — so marshal first, capturing primitives (SteamID, slot, name) before the hop and never carrying an `IPlayer` across it.
