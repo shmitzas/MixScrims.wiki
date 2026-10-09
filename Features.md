@@ -124,7 +124,7 @@ See the [Configuration](Configuration) page for complete details.
 Flexible command management with built-in permission support:
 - **Permission-Based Access** - Restrict admin commands with custom permission flags
 - **Command Aliases** - Multiple aliases per command (e.g., `!r`, `!ready` both work)
-- **10 Player Commands** - Ready/unready, voting, timeouts, surrenders, vote kicks, invites
+- **11 Player Commands** - Ready/unready, voting, RTV, timeouts, surrenders, vote kicks, invites
 - **8 Admin Commands** - Match control, captain assignment, map changes, force ready
 - **Fully Customizable** - Edit command names and aliases in configuration
 - Integrates with Swiftly's permission system
@@ -178,11 +178,11 @@ Full integration support for other Swiftly plugins via the `IMixScrims` interfac
 - Handle timeouts and surrenders through external systems
 - Monitor plugin state (Production vs Staging/Test mode)
 
-**40+ API Methods** organized across 10 categories: state management, team configuration, match flow control, timeout & surrender, player management, picked players (CT/T), playing players (CT/T), and punishment system. Perfect for building custom matchmaking plugins, tournament systems, ELO/ranking integrations, or anti-cheat systems.
+**93 API methods**, grouped in the [API Reference member index](API-Reference#member-index): state management, flow control, match flow control, match flow drivers, captain setters, snapshot queries, config getters, presentation suppression, localization, team configuration, timeout & surrender, player management, picked rosters, playing rosters, and the punishment queue. Perfect for building custom matchmaking plugins, tournament systems, ELO/ranking integrations, or anti-cheat systems.
 
 The API enables complete external control while maintaining match integrity. Use cases include automated skill-based team creation, integration with Discord bots for match management, custom admin panels, and tournament bracket systems.
 
-See [API Integration](API-Integration) for complete documentation, method reference, and integration examples.
+See [API Reference](API-Reference) for every member, and [API Integration](API-Integration) for how the surface fits together.
 
 ## State Control Options
 
@@ -205,6 +205,12 @@ Set `DisableCaptains: true` to remove captain system entirely:
 - No captain selection
 - Works with or without team picking
 - Teams named by side (CT/T) instead of captain names
+
+### Skip Knife Round
+Set `SkipKnifeRoundWhenPickingAndCaptainsDisabled: true` to start the match as soon as teams are assigned:
+- Requires `DisableCaptains` and `SkipTeamPicking` to both be enabled; otherwise the knife round still runs
+- Side selection goes with it, including the whole-team vote captainless servers would otherwise get
+- Starting sides are whatever team assignment produced, and nothing re-decides them
 
 ### Allow Volunteer Captains
 Set `AllowVolunteerCaptains: true` to let players volunteer:
@@ -274,7 +280,7 @@ Configure how matches start:
 | Map Voting | ✅ Yes | ✅ Yes | Active |
 | Captain Selection | ✅ Yes | ✅ Yes | Active |
 | Team Picking | ✅ Yes | ✅ Yes | Active |
-| Knife Round | ❌ No | ❌ No | Always Active |
+| Knife Round | ✅ Yes | ✅ Yes | Active |
 | Competitive Match | ✅ Yes | ❌ No | Always Active |
 | Team Timeouts | ✅ Yes | ✅ Yes | Active |
 | Surrender Voting | ✅ Yes | ❌ No | Always Active |
@@ -287,7 +293,7 @@ Configure how matches start:
 | Vote Kick | ✅ Yes | ✅ Yes | Disabled |
 | Command System (23 Cmds) | ✅ Yes | ❌ No | Always Active |
 | Multi-Language | ✅ Yes | ❌ No | Always Active |
-| Plugin API (40+ Methods) | ❌ No | ❌ No | Always Active |
+| Plugin API (93 methods) | ❌ No | ❌ No | Always Active |
 
 ---
 

@@ -1,22 +1,10 @@
-Replace MixScrims' built-in Panorama menus and center-HTML with your own UI, end to end.
+Replace MixScrims' built-in Panorama menus and center-HTML with your own UI, end to end. Every warning on this page is a bug that shipped in production.
 
-Condensed from **MixScrimsManager**, the layer running on `rampage.lt`. Every warning here is a bug that shipped.
+This is the **rendering** side. The input side — drivers, thread rules, snapshot hydration, acquiring `IMixScrims` — lives on [Controlling Match Flow](Controlling-Match-Flow), and you need both: every button you draw here terminates in a driver documented there.
 
-**Read first:** [API Integration](API-Integration) — [suppression](API-Integration#presentation-suppression), [drivers](API-Integration#match-flow-drivers), [snapshots](API-Integration#snapshot-queries).
+**Read first:** [Controlling Match Flow](Controlling-Match-Flow) · [API Reference](API-Reference) — [suppression](API-Reference#presentation-suppression), [drivers](API-Reference#match-flow-drivers), [snapshots](API-Reference#snapshot-queries).
 
----
-
-## The rule
-
-> **MixScrims owns match state. You own pixels.**
-
-| Do | Never |
-|---|---|
-| Subscribe to [events](Events), read [snapshots](API-Integration#snapshot-queries) | Call `SetMatchState()` to advance a phase |
-| Route every click through a **driver** | Call `AddPlayerToPickedCtPlayers()` to pick someone |
-| Cache only for rendering | Tally votes yourself |
-
-A driver (`CastMapVote`, `PickPlayerForTeamBySlot`, `ChooseStartingSide`, …) is a pass-through to the handler the built-in button invokes, so tallies, events and phase transitions run unchanged. `AddPlayerToPicked*Players` only appends to a list — no pick index, no `PlayerPickedForTeam`, no phase advance.
+> **MixScrims owns match state. You own pixels.** Route every click through a driver; never advance a phase or tally a vote yourself. [Why, and how](Controlling-Match-Flow#mixscrims-owns-match-state-you-own-everything-outside-it).
 
 ---
 
@@ -26,7 +14,7 @@ Thirteen surfaces. Ship fewer and that phase has no UI, so the match stalls.
 
 | Surface | Opens on | Driver |
 |---|---|---|
-| Map vote ballot | `MapVotingStarted`, `MapVoteMenuRequested` | `CastMapVote()` |
+| Map vote menu | `MapVotingStarted`, `MapVoteMenuRequested` | `CastMapVote()` |
 | Team pick | `TeamPickingStarted`, `PlayerPickedForTeam` | `PickPlayerForTeamBySlot()` |
 | Admin captain picker | `CaptainMenuRequested` | `SetCtCaptain()` / `SetTCaptain()` |
 | Volunteer captain | `VolunteerCaptainMenuRequested` | `VolunteerAsCaptain()` |
@@ -60,79 +48,26 @@ _mixScrims.SetBuiltInMenusSuppressed(true);
 _mixScrims.SetBuiltInCenterHtmlSuppressed(true);
 ```
 
-The override is **sticky until MixScrims unloads** — a `config.jsonc` reload deliberately does not re-seed it, so no admin edit can take the UI back mid-match. The flip side: your `Unload` is the only thing that returns it ([Step 4](#step-4--wire-up)).
+The override is **sticky until MixScrims unloads** — a `config.jsonc` reload deliberately does not re-seed it, so no admin edit can take the UI back mid-match. The flip side: your `Unload` is the only thing that returns it ([Step 3](#step-3--wire-up)). Read the live values any time with `AreBuiltInMenusSuppressed()` / `IsBuiltInCenterHtmlSuppressed()`.
 
 The config flags exist for servers with no in-game UI at all — an external dashboard or Discord-driven lobby.
-
-Read the live values any time with `AreBuiltInMenusSuppressed()` / `IsBuiltInCenterHtmlSuppressed()`.
 
 ---
 
 ## Step 2 — Project setup
 
-Contract DLLs are **provider-owned**: compile-time only. A shipped copy forks the type identity and `TryGetSharedInterface<T>` silently stops matching.
-
-```xml
-<Reference Include="MixScrims.Contract">
-  <HintPath>$(MSBuildThisFileDirectory)MixScrims.Contract.dll</HintPath>
-  <ExcludeAssets>runtime</ExcludeAssets>
-  <Private>false</Private>
-</Reference>
-```
-
-Copy it from `csgo/addons/swiftlys2/plugins/MixScrims/resources/exports/`; repeat for your HUD provider's contract.
+Reference `MixScrims.Contract` and acquire `IMixScrims` as described under [Controlling Match Flow](Controlling-Match-Flow#reference-the-contract-acquire-it-safely). **Your HUD provider's contract is a second soft dependency** — same `ExcludeAssets` / `Private` reference, same three-part acquire helper, same `_available` bool. Both must be settled before [Step 3](#step-3--wire-up) decides whether to suppress anything.
 
 - Mirror `SuppressBuiltInMenus` / `SuppressBuiltInCenterHtml` in your own config so an operator can A/B without editing two files.
 - Define only translation keys MixScrims does **not** own. Shared keys (`menu.map_voting`, `menu.captain_pick`, `menu.team_picking`, `menu.side_picking`, `menu.timeout_vote`, `menu.surrender_vote`, `menu.votekick`) resolve from MixScrims first — [Rule 4](#rule-4--strip-markup).
-- Split across partial-class files by surface: `EventBridge`, `MenuManager`, `HudManager`, `Helpers`.
 
 > Examples use **CustomHUD** (`CustomHud.HudApi.v1` + `CustomHud.MenuApi.v1`). Nothing in the MixScrims half depends on it — for another provider only the rendering calls change.
 
 ---
 
-## Step 3 — Acquire the interfaces
+## Step 3 — Wire up
 
-Both dependencies are **soft**. The CLR resolves a method's type references while JIT-compiling it, *before* its `try` block exists — so a missing contract DLL throws at the **caller's** frame and escapes any in-body `catch`.
-
-Three-part split, required for **every** method that touches the typed field:
-
-```csharp
-private IMixScrims? _mixScrims;
-private bool _mixScrimsAvailable;        // read this, never the field
-
-private void TryAcquireMixScrims(IInterfaceManager im)
-{
-    // No reference to IMixScrims anywhere in this body.
-    bool registered;
-    try { registered = im.HasSharedInterface("MixScrims.API"); }
-    catch { return; }
-    if (!registered) return;
-
-    try { AcquireMixScrimsInner(im); }
-    catch (Exception ex) when (ex is FileNotFoundException or TypeLoadException
-                                  or BadImageFormatException or MissingMemberException)
-    {
-        Core.Logger.LogWarning("MixScrims.Contract not loadable. ({Message})", ex.Message);
-    }
-}
-
-[MethodImpl(MethodImplOptions.NoInlining)]
-private void AcquireMixScrimsInner(IInterfaceManager im)
-{
-    im.TryGetSharedInterface<IMixScrims>("MixScrims.API", out _mixScrims);
-    _mixScrimsAvailable = _mixScrims != null;
-}
-```
-
-Call it from **both** `UseSharedInterface` (cold boot) and `OnSharedInterfaceInjected` (hot reload, or a provider that loaded after you).
-
-`if (_mixScrims == null)` inside `OnAllPluginsLoaded` crashes the same way the acquire helper did — read the bool.
-
----
-
-## Step 4 — Wire up
-
-Decide availability in `OnAllPluginsLoaded`; during `Load` the fields are still stale on a hot reload.
+Decide availability in `OnAllPluginsLoaded`; during `Load` the fields are still stale on a hot reload. The fail-open branch is the most important line in the file, and one `ApplySuppression` for both directions means restore can never drift from apply.
 
 ```csharp
 public override void OnAllPluginsLoaded()
@@ -154,18 +89,11 @@ private void WireUpInner()
     SubscribeMixScrimsEvents();
     Core.Event.OnClientDisconnected += OnClientDisconnected;
     _hudApi!.OnHudRespawned += OnHudRespawned;
-
     ApplySuppression(true);
     EnsureReadyHudTicker();
     RunOnGameThread(HydrateFromSnapshots);
 }
-```
 
-That fail-open branch is the most important line in the file.
-
-One method for both directions, so restore can never drift from apply:
-
-```csharp
 private void ApplySuppression(bool on)
 {
     _mixScrims!.SetBuiltInMenusSuppressed(on && _cfg.SuppressBuiltInMenus);
@@ -180,7 +108,6 @@ public override void Unload()
     UnsubscribeMixScrimsEvents();      // MixScrims does NOT auto-unsubscribe
     _hudApi!.OnHudRespawned -= OnHudRespawned;
     Core.Event.OnClientDisconnected -= OnClientDisconnected;
-
     RunOnGameThread(() => { CloseAllTrackedMenus(); ReleaseAllHuds(); });
     ApplySuppression(false);           // hand the UI back
 }
@@ -188,47 +115,25 @@ public override void Unload()
 
 ### Hydrate on attach
 
-You can attach mid-match. Renderers are snapshot-driven, so re-running them reproduces the current phase:
+You can attach mid-match, so `HydrateFromSnapshots` re-runs every renderer against [snapshot queries](API-Reference#snapshot-queries) rather than waiting for the next event: ready HUD when `ShowsReadyHud(state)`; in `MapVoting`, re-read `GetVoteableMapDisplayNames()` then repaint the tally and open a vote menu per human; in `PickingTeam` / `PickingStartingSide`, open the matching menu from the snapshot; and a timeout HUD whenever `GetActiveTimeoutTeam()` is non-null.
 
-```csharp
-private void HydrateFromSnapshots()
-{
-    // Nothing to paint for an empty server, and a HUD registered before anyone
-    // connects is invisible to them. The join path re-runs this.
-    if (!HumanPlayers().Any()) return;
-
-    var state = _mixScrims!.GetCurrentMatchState();
-    if (ShowsReadyHud(state)) RefreshReadyHud();
-
-    if (state == MatchState.MapVoting)
-    {
-        _mapBallot = [.. _mixScrims.GetVoteableMapDisplayNames()];
-        RefreshMapVoteHud();
-        foreach (var p in HumanPlayers()) OpenMapVoteMenu(p.SteamID);
-    }
-    if (state == MatchState.PickingTeam)         OpenTeamPickMenuForActiveCaptain();
-    if (state == MatchState.PickingStartingSide) OpenSidePickMenuFromSnapshot();
-
-    if (_mixScrims.GetActiveTimeoutTeam() is { } team)
-        ShowTimeoutHud(team, _mixScrims.GetActiveTimeoutRemainingSeconds());
-}
-```
+**Bail out on an empty server.** There is nothing to paint, and a HUD registered before anyone connects is invisible to everyone who arrives later — the join path re-runs this.
 
 ---
 
 ## Four rules
 
-Each was a shipped bug. They apply to every snippet in [Step 5](#step-5--surfaces).
+Each was a shipped bug. They apply to every snippet in [Step 4](#step-4--surfaces).
 
 ### Rule 1 — Guard the game thread
 
-HUD APIs are game-thread only and throw off-thread. MixScrims raises events from command / game-event dispatch, and its `SafeInvoke` **swallows the exception** — so the update vanishes with no error. Symptom: *chat updates, HUD doesn't; reconnecting fixes it.*
+HUD APIs are game-thread only and throw off-thread — and because MixScrims catches a throwing event handler and logs it at Warning rather than rethrowing, **the update vanishes with no error at the call site**. Symptom: *chat updates, HUD doesn't; reconnecting fixes it.*
 
 ```csharp
 if (!Core.IsGameThread) { Core.Scheduler.NextTick(RefreshReadyHud); return; }
 ```
 
-One line per renderer entry point. Nested helpers inherit the thread.
+One line per renderer entry point. Nested helpers inherit the thread. The matching rule for calls *into* MixScrims is [here](Controlling-Match-Flow#call-on-the-game-thread) — note that the two menu APIs dispatch clicks on opposite threads.
 
 ### Rule 2 — Never drive from inside a click handler
 
@@ -236,7 +141,7 @@ Re-entering the menu manager from its own click dispatch is unsafe, and closing 
 
 ### Rule 3 — Claim guard, released on open, never on close
 
-`NextTick` leaves the menu interactive until a MixScrims event closes it, so a second click in that window drives the same action twice.
+Your click handler defers by a tick, and the driver it calls lands a tick after that — so the menu stays interactive for at least two ticks past the first click, and a second click in that window drives the same action again.
 
 ```csharp
 private readonly HashSet<string> _pendingMenuActions = [];
@@ -253,33 +158,18 @@ private void ReleaseMenuActions(string prefix)
     => _pendingMenuActions.RemoveWhere(k => k.StartsWith(prefix, StringComparison.Ordinal));
 ```
 
-**The trap:** MixScrims raises its event *synchronously inside the drive call*, and your handler for that event closes the menu. Release on that close and the guard frees during click 1, so click 2's queued callback drives again:
-
-```
-A: claim → drive → event (sync) → your handler closes menu → release → return
-B: claim succeeds AGAIN → drives a second time
-```
-
-Affects `CastMapVote`→`MapVoteCast`, `PickPlayerForTeamBySlot`→`PlayerPickedForTeam`, `ChooseStartingSide`→`StartingSideChosen`.
-
-Release **only** on menu open, driver failure, or teardown. For each `ReleaseMenuActions` call site ask: *can the guarded action itself reach this line?* If yes, move it to open.
+**The trap:** the MixScrims event that confirms the action is also what your handler uses to close the menu. Release the claim on that close and the guard expires *with* the action it was protecting instead of outliving it, so the next click drives a second time. Affects `CastMapVote`→`MapVoteCast`, `PickPlayerForTeamBySlot`→`PlayerPickedForTeam`, `ChooseStartingSide`→`StartingSideChosen`. Release **only** on menu open, driver failure, or teardown — for each `ReleaseMenuActions` call site ask *can the guarded action itself reach this line?*, and if yes move it to open.
 
 > Symptom: two identical chat lines both reading `[1 votes]`. The re-cast hits MixScrims' "already voted" path (−1 then +1), so the count never moves. **Identical tallies on repeated lines = a re-cast, not two voters.**
 
 ### Rule 4 — Strip markup
 
-Panorama dialog vars render plain text; MixScrims' translations carry HTML tags and `[color]` chat tokens that come out literally.
+Panorama dialog vars render plain text; MixScrims' translations carry HTML tags and `[color]` chat tokens that come out literally. Resolve through MixScrims' localizer first so both plugins stay in sync, then fall back to yours:
 
 ```csharp
 private static readonly Regex MarkupRegex = new(@"<[^>]*>|\[/?[A-Za-z]+\]", RegexOptions.Compiled);
+internal static string Plain(string? v) => string.IsNullOrEmpty(v) ? "" : MarkupRegex.Replace(v, "").Trim();
 
-internal static string Plain(string? v)
-    => string.IsNullOrEmpty(v) ? "" : MarkupRegex.Replace(v, "").Trim();
-```
-
-Resolve through MixScrims' localizer first so both plugins stay in sync, then fall back to yours:
-
-```csharp
 private string Loc(ulong steamId, string key, params object[] args)
 {
     var resolved = _mixScrims?.GetLocalizedString(steamId, key, args);
@@ -292,20 +182,17 @@ private string Loc(ulong steamId, string key, params object[] args)
 // SwiftlyS2 echoes the key back on a miss, prefixed with the resolved language
 // ("en.hud.ready.title") — comparing to the bare key treats every miss as a hit.
 private static bool IsMissingTranslation(string? resolved, string key)
-    => string.IsNullOrEmpty(resolved)
-       || resolved == key
+    => string.IsNullOrEmpty(resolved) || resolved == key
        || resolved.EndsWith('.' + key, StringComparison.Ordinal);
 ```
 
 ---
 
-## Step 5 — Surfaces
+## Step 4 — Surfaces
 
 ### Ready counter
 
-The hardest one. It must survive an `mp_restartgame` entity cull, a changelevel landing back in Warmup (which fires **no** state change), and joiners.
-
-**A broadcast HUD must be re-registered, not repainted, when a client joins.** The client builds its Panorama panel from the entity's *creation* message, so `SetText` to someone who missed it lands on nothing, silently.
+The hardest one. It must survive an `mp_restartgame` entity cull, a changelevel landing back in Warmup (which fires **no** state change), and joiners — and **a broadcast HUD must be re-registered, not repainted, when a client joins**, because the client builds its Panorama panel from the entity's *creation* message, so `SetText` to someone who missed it lands on nothing, silently.
 
 Permanent 1 Hz ticker, with the state gate **and** the lazy registration inside the tick:
 
@@ -329,9 +216,7 @@ private void ReadyHudTick()
 // Keep this one predicate — it was copy-pasted into four places once and drifted.
 private static bool ShowsReadyHud(MatchState s)
     => s is MatchState.Warmup or MatchState.MapChosen;
-```
 
-```csharp
 private void RefreshReadyHud()
 {
     if (!Core.IsGameThread) { Core.Scheduler.NextTick(RefreshReadyHud); return; }
@@ -355,14 +240,12 @@ private void RefreshReadyHud()
 
 `ReleaseReadyHud` must **not** cancel the ticker — it is the permanent driver and has to outlive the phase so it can bring the counter back next match. Cancel only at teardown.
 
-`GetReadyPlayers()` / `IsPlayerReady()` stay correct for per-player questions, just never as a count.
-
 ### Map vote
 
 ```csharp
 private void OpenMapVoteMenu(ulong steamId)
 {
-    if (_menuApi == null || steamId == 0 || _mapBallot.Count == 0) return;
+    if (_menuApi == null || steamId == 0 || _mapVoteOptions.Count == 0) return;
 
     ReleaseMenuActions($"mapvote:{steamId}");   // here and nowhere else — Rule 3
 
@@ -372,17 +255,16 @@ private void OpenMapVoteMenu(ulong steamId)
         .SetCloseOnDeath(false)
         .SetCloseOnRoundChange(false);
 
-    for (var i = 0; i < _mapBallot.Count; i++)
+    for (var i = 0; i < _mapVoteOptions.Count; i++)
     {
-        var map = _mapBallot[i];                // capture per iteration
+        var map = _mapVoteOptions[i];           // capture per iteration
         builder.AddButton($"map_{i}", Plain(map), player =>
         {
             var voter = player.SteamID;
             Core.Scheduler.NextTick(() =>
             {
                 if (!ClaimMenuAction($"mapvote:{voter}")) return;
-                try { _mixScrims?.CastMapVote(voter, map); }
-                catch (Exception ex) { _logger.LogWarning(ex, "CastMapVote failed."); }
+                _mixScrims?.CastMapVote(voter, map);
             });
             return Task.CompletedTask;
         });
@@ -393,45 +275,32 @@ private void OpenMapVoteMenu(ulong steamId)
 }
 ```
 
-- `mapDisplayName` must be the exact `DisplayName` from `maps.jsonc`. Matching is case-insensitive, but a map off the **current** ballot is rejected even though it exists in the file (`DisallowVotePreviousMaps`).
-- Sort the tally by votes descending with **ballot index breaking ties**, or equally-voted rows shuffle between refreshes.
-- Sharing an anchor with the ballot? Reveal *then* close on `MapVoteCast` — a `MenuClosed` handler re-evaluates visibility on the next tick.
-- **`!revote` needs its own handler.** It is a silent no-op unless you answer `MapVoteMenuRequested`, and it is the one open path that can arrive with no preceding `MapVotingStarted` (you attached mid-vote) — re-read the ballot rather than no-opping on an empty cache.
+- `mapDisplayName` must be the exact `DisplayName` from `maps.jsonc`. Matching is case-insensitive, but a map that is not **currently up for vote** is rejected even though it exists in the file (`DisallowVotePreviousMaps`).
+- Sort the tally by votes descending with **menu order breaking ties**, or equally-voted rows shuffle between refreshes.
+- Sharing an anchor with the vote menu? Reveal *then* close on `MapVoteCast` — a `MenuClosed` handler re-evaluates visibility on the next tick.
+- **`!revote` needs its own handler.** It is a silent no-op unless you answer `MapVoteMenuRequested`, and it is the one open path that can arrive with no preceding `MapVotingStarted` (you attached mid-vote) — re-read the votable maps rather than no-opping on an empty cache.
 
 ### Team picking — slot-keyed only
 
 **Bots are SteamID `0`**, so `GetUnpickedPlayers()` filters them out while MixScrims' own picker lists them. In a `TestMode` lobby the pool is mostly bots, so a SteamID-keyed menu renders **empty**, never opens, and stalls the phase.
 
+Same builder shape as the map vote, with four differences:
+
 ```csharp
 if (mix.GetActivePickingTeam() is not { } activeTeam) return;
 var captainSteamId = (activeTeam == Team.CT ? mix.GetCtCaptain() : mix.GetTCaptain()) ?? 0;
-var unpickedSlots = mix.GetUnpickedPlayerSlots().ToList();
+var unpickedSlots = mix.GetUnpickedPlayerSlots().ToList();   // slots, never SteamIDs
 if (captainSteamId == 0 || unpickedSlots.Count == 0) return;
 
 ReleaseMenuActions("pick:");     // clears claims leaked by a pick that fired no event
 
-var builder = _menuApi.CreateBuilder()
-    .SetLayout("menu")
-    .SetTitle(Loc(captainSteamId, "menu.team_picking", TeamShortLabel(captainSteamId, activeTeam)))
-    // Mandatory and phase-blocking: a dismissible menu strands everyone.
-    .SetClosableByUser(false);
+// Mandatory and phase-blocking: a dismissible menu strands everyone.
+builder.SetClosableByUser(false);
 
-foreach (var slot in unpickedSlots)
-{
-    var target = slot;
-    builder.AddButton($"pick_{target}", PlayerNameBySlot(target), player =>
-    {
-        var captain = player.SteamID;
-        Core.Scheduler.NextTick(() =>
-        {
-            // Keyed per slot: a rejected pick would otherwise leave the guard set
-            // and silently swallow every remaining option.
-            if (!ClaimMenuAction($"pick:{captain}:{target}")) return;
-            DrivePickPlayer(captain, target);
-        });
-        return Task.CompletedTask;
-    });
-}
+// Keyed per slot: a rejected pick would otherwise leave the guard set and
+// silently swallow every remaining option.
+if (!ClaimMenuAction($"pick:{captain}:{target}")) return;
+DrivePickPlayer(captain, target);
 ```
 
 - `captainSteamId` stays a SteamID — captains are always human.
@@ -442,12 +311,7 @@ foreach (var slot in unpickedSlots)
 
 ### Captain + volunteer
 
-Both events carry a nullable `side`; `null` means the bare command, so show a side chooser first.
-
-| Flow | Event | Terminate at |
-|---|---|---|
-| `!captain` — admin force-set, bypasses every check | `CaptainMenuRequested` | `SetCtCaptain()` / `SetTCaptain()` |
-| `!volunteer_captain` — full eligibility chain, chats its own rejections | `VolunteerCaptainMenuRequested` | `VolunteerAsCaptain()` |
+Both events carry a nullable `side`; `null` means the bare command, so show a side chooser first. The two flows terminate in [different drivers](Controlling-Match-Flow#captains-two-different-doors) — `!captain` force-sets and bypasses every check, `!volunteer_captain` runs the full eligibility chain and chats its own rejections.
 
 The candidate list has exactly **one** disqualifier — already holding a captain slot:
 
@@ -458,20 +322,13 @@ candidates.RemoveAll(sid => sid == 0 || sid == mix.GetCtCaptain() || sid == mix.
 
 > Seeding from `GetReadyPlayers()` hides every un-readied player. Readiness is not a captain criterion, and `!captain` runs during Warmup when readiness is partial — so the truncated list looks correct whenever nobody has readied yet.
 
-Confirm needs its own commit latch: `CaptainAssigned` is what closes your menu, and it **never fires on a no-op re-select**, so a second click drives the setter twice. Close *before* driving — the drivers fire `CaptainAssigned` synchronously.
+Confirm needs its own commit latch: `CaptainAssigned` is what closes your menu, and it **never fires on a no-op re-select**, so a second click drives the setter twice. Both of these drivers run synchronously rather than deferring, so close your menu before driving.
 
 > Open each step with `OpenForPlayer`, not as a submenu. A provider that treats an explicit close as "go back" resurrects the candidate picker after the flow has finished.
 
 ### Knife round + starting side
 
-One driver, two modes:
-
-| `DisableCaptains` | `ChooseStartingSide` behaviour |
-|---|---|
-| `false` | The winning captain's choice applies immediately |
-| `true` | One vote from a winning-team player; majority wins once all have voted |
-
-Who you prompt differs — and `PickingStartingSideStarted` **never fires** with captains disabled, because there is no captain to prompt:
+One driver, [two modes](Controlling-Match-Flow#starting-side-one-driver-two-modes). Who you prompt differs — and `PickingStartingSideStarted` **never fires** with captains disabled, because there is no captain to prompt:
 
 ```csharp
 private void OnKnifeRoundWon(Team winner)
@@ -483,11 +340,10 @@ private void OnKnifeRoundWon(Team winner)
 
 private void OnPickingStartingSideStarted(ulong captainSteamId)
     => Core.Scheduler.NextTick(() => OpenSidePickMenu(captainSteamId));
-```
 
-**Don't rely on the event alone.** It fires exactly once, and MixScrims skips it entirely if the captain's player ref went stale across the knife-round restart — stranding the phase with no prompt and no recovery. Add a state-driven path, idempotent so whichever lands first wins:
-
-```csharp
+// Don't rely on the event alone: it fires exactly once, and MixScrims skips it
+// when the captain's player ref went stale across the knife-round restart,
+// stranding the phase. This state-driven path is idempotent, so either wins.
 if (current == MatchState.PickingStartingSide)
     // NextTick: the state is set BEFORE the winning captain is assigned.
     Core.Scheduler.NextTick(OpenSidePickMenuFromSnapshot);
@@ -506,20 +362,9 @@ private void OpenSidePickMenu(ulong steamId)
 
 ### Timeout countdown
 
-Register on `TimeoutStarted`, repaint one slot per `TimeoutTick` (1 Hz), release on `TimeoutEnded`. Cache `_timeoutTeam` / `_timeoutRemaining` for the respawn repaint.
+Register on `TimeoutStarted`, repaint one slot per `TimeoutTick` (1 Hz), release on `TimeoutEnded`, and cache `_timeoutTeam` / `_timeoutRemaining` for the respawn repaint. Clear any stale vote UI in the same handler: the `<=2`-player auto-pass path skips the vote entirely, so never assume a vote preceded a timeout.
 
-```csharp
-private void OnTimeoutStarted(Team team, int durationSeconds)
-{
-    // The <=2-player auto-pass path skips the vote entirely, so never assume
-    // a vote preceded a timeout — clear stale vote UI here.
-    CloseVoteMenus(VoteKind.Timeout);
-    ReleaseVoteHud();
-    ShowTimeoutHud(team, durationSeconds);
-}
-```
-
-### Yes/No ballots — timeout · surrender · vote kick
+### Yes/No votes — timeout · surrender · vote kick
 
 One shape. Eligible voters are the team roster minus the vote-kick target; skip prompting anyone MixScrims already counted (the kick initiator auto-votes yes).
 
@@ -546,22 +391,15 @@ foreach (var steamId in voters.Where(sid => sid != skipSteamId))
 | `SurrenderVoteCast` | `GetSurrenderVoteTally()` → `(Yes, Cast, Eligible)` |
 | `TimeoutVoteCast` | neither — count locally |
 
-`Eligible` is the whole electorate on both getters, so `Cast / Eligible` is a safe denominator and `Cast` can never exceed it. (Timeout is the odd one out: it exposes no tally and its pass threshold sits one *below* its electorate, so a timeout legitimately closes before every ballot is in.)
+`Eligible` is the whole electorate on both getters, so `Cast / Eligible` is a safe denominator and `Cast` can never exceed it. (Timeout is the odd one out: it exposes no tally and its pass threshold sits one *below* its electorate, so a timeout legitimately closes before every vote is in.) **The electorate also shrinks when a voter disconnects**, and your copy must shrink with it — see [Controlling Match Flow](Controlling-Match-Flow#hydrate-from-snapshots-on-attach); a vote kick whose *target* leaves closes on the spot.
 
-**The electorate shrinks when a voter disconnects.** MixScrims re-sizes it and re-checks the outcome, so a vote the disconnect just settled resolves immediately rather than at timer expiry — and a vote kick whose *target* leaves closes on the spot. Mirror that in your own session state (see Step 6) or your denominator keeps a voter who can never answer, and with no further cast event to correct it, for the rest of the vote.
+**Pick menus and the map vote go stale on a disconnect too, and no event tells you.** There is no `PlayerDisconnected` event on the contract: MixScrims withdraws the leaver's map vote and re-sizes the pick pool from its own disconnect handler, but your UI only learns about it if you hook `Core.Event.OnClientDisconnected` yourself. Rebuild an open pick menu from `GetUnpickedPlayerSlots()` and re-read `GetMapVoteTallies()` there, **one tick later** so MixScrims has already run — and drop the leaver's slot explicitly, because a disconnecting player can still be listed during the event.
 
-**Pick menus and the map ballot go stale on a disconnect too, and no event tells you.** There is no `PlayerDisconnected` event on the contract: MixScrims withdraws the leaver's map vote and re-sizes the pick pool from its own disconnect handler, but your UI only learns about it if you hook `Core.Event.OnClientDisconnected` yourself. Rebuild an open pick menu from `GetUnpickedPlayerSlots()` and re-read `GetMapVoteTallies()` there, **one tick later** so MixScrims has already run — and drop the leaver's slot explicitly, because a disconnecting player can still be listed during the event.
-
-Close the caster's ballot so the tally can take the anchor, but leave un-answered voters' menus alone — re-opening one to restate a count despawns and respawns it mid-vote.
-
-Two backstops:
-
-- Leaving `MatchState.Match` clears every ballot. The `<=2`-player auto-pass raises a vote *start* with no *result*.
-- A hard ceiling (longer than MixScrims' longest vote window, 30 s) on an undecided tally.
+Close the caster's vote menu so the tally can take the anchor, but leave un-answered voters' menus alone — re-opening one to restate a count despawns and respawns it mid-vote. Two backstops: leaving `MatchState.Match` clears every vote menu (the `<=2`-player auto-pass raises a vote *start* with no *result*), and every undecided tally gets a hard ceiling longer than `GetDefaultVoteTimeSeconds()` (default 30).
 
 ---
 
-## Step 6 — Respawns, joins, disconnects
+## Step 5 — Respawns, joins, disconnects
 
 A HUD entity respawns on a map change, after a mid-map cull, and ~2 s after a client joins. **Every dialog var, class and anchor override is gone.** Re-emit everything, including any cache you keep to skip redundant writes:
 
@@ -588,6 +426,8 @@ private void OnHudRespawned(string kindId)
 
 That is why every renderer reads a snapshot or cached field rather than the event payload alone — the renderer *is* the re-apply path.
 
+Disconnects need their own teardown, because there is no MixScrims event for one:
+
 ```csharp
 private void OnClientDisconnected(IOnClientDisconnectedEvent ev)
 {
@@ -600,19 +440,17 @@ private void OnClientDisconnected(IOnClientDisconnectedEvent ev)
 }
 ```
 
-> `ForgetPlayer` must also **shrink any running vote's eligible count**, floored at the ballots already counted — MixScrims shrinks its own, and nothing else will correct yours if the leaver was the last outstanding voter. Skip the shrink once you have pinned a result: those numbers are final.
+> `ForgetPlayer` must also **shrink any running vote's eligible count**, floored at the votes already counted — MixScrims shrinks its own, and nothing else will correct yours if the leaver was the last outstanding voter. Skip the shrink once you have pinned a result: those numbers are final.
+
+> **Do not hang a teardown off a result event alone.** `MapVotingEnded` fires only when a vote picks a map, and the yes/no votes have auto-pass paths that raise a start with no result — an abandoned phase then leaves your panel registered for the rest of the map, and it reappears for anyone who reconnects. Tear down on `MatchStateChanged` leaving the phase too, and give every tally a deadline as the last resort.
 
 > `OnClientPutInServer` fires **before** the player is valid. A handler guarded with `!player.IsValid` never runs at all, because `IsValid` demands a pawn. Filter on `IsFakeClient` only, or drive join handling from a tick.
 
 ---
 
-## Step 7 — Deploy
+## Step 6 — Deploy
 
-```
-dotnet publish -c Release
-```
-
-Load order does not matter — `UseSharedInterface` / `OnSharedInterfaceInjected` / `OnAllPluginsLoaded` cover every sequence. Check the first boot:
+Load order does not matter — `UseSharedInterface` / `OnSharedInterfaceInjected` / `OnAllPluginsLoaded` cover every sequence. `dotnet publish -c Release`, then check the first boot:
 
 ```
 Dependencies — MixScrims.API=True, CustomHud.HudApi.v1=True, CustomHud.MenuApi.v1=True
@@ -635,7 +473,7 @@ Suppression applied: menus=True, centerHtml=True
 - [ ] Team pick works in a bot-only `TestMode` lobby, and reopens for the next captain
 - [ ] `!captain` / `!volunteer_captain` work bare **and** with a side argument
 - [ ] Starting-side prompt appears with captains on (event), off (team vote), and when the event is skipped (snapshot)
-- [ ] All three Yes/No ballots open, tally and resolve — and are **invisible to the other team**
+- [ ] All three Yes/No votes open, tally and resolve — and are **invisible to the other team**
 - [ ] A vote that auto-passes without a result still clears its UI
 - [ ] Double-clicking any button drives the action exactly once
 - [ ] No string renders as `{s:slot}` or a raw `[color]` token
@@ -646,7 +484,7 @@ Suppression applied: menus=True, centerHtml=True
 
 | Symptom | Cause |
 |---|---|
-| Chat count updates, HUD does not; reconnecting fixes it | Sync HUD call off the game thread, swallowed by MixScrims' `SafeInvoke`. Add the [Rule 1](#rule-1--guard-the-game-thread) guard. |
+| Chat count updates, HUD does not; reconnecting fixes it | Sync HUD call off the game thread; MixScrims caught and logged the throw instead of rethrowing. Add the [Rule 1](#rule-1--guard-the-game-thread) guard. |
 | HUD invisible to one player, fine for everyone else | They joined after the entity spawned and never built the panel. Re-register, do not repaint. |
 | HUD stops updating mid-map with no error | `mp_restartgame` culled the entity. Drive registration from a ticker. |
 | Two identical chat lines, identical tallies | Double-drive. The claim is being released on a close the action itself triggers — [Rule 3](#rule-3--claim-guard-released-on-open-never-on-close). |
@@ -657,18 +495,14 @@ Suppression applied: menus=True, centerHtml=True
 | A menu label shows `<font color=…>` or `[green]` literally | Markup reached a dialog var. Route it through `Plain()`. |
 | A HUD slot shows a literal `{s:something}` | That slot was never written. Write `""` or hide it. |
 | Captain candidate list is missing players | Seeded from `GetReadyPlayers()`. The only disqualifier is already being a captain. |
+| A driver call appears to do nothing | It is a no-op, logged server-side at Warning. Check the reason, then [confirm through the event](Controlling-Match-Flow#drivers). |
 
 ---
 
-## Reference implementation
+## Suggested file layout
 
-| File | Responsibility |
-|---|---|
-| `MixScrimsManager.cs` | Lifecycle, soft-dep acquisition, suppression, config |
-| `Managers/EventBridge.cs` | Subscribe / unsubscribe, snapshot hydration, every handler |
-| `Managers/MenuManager.cs` | Map vote, Yes/No ballots, team pick, side pick, claim guards |
-| `Managers/CaptainFlow.cs` | `!captain` / `!volunteer_captain` multi-step flows |
-| `Managers/HudManager.cs` | Ready counter, tallies, timeout, knife banner, respawn re-apply |
-| `Shared/Helpers.cs` | `Plain()`, `Loc()`, game-thread marshalling, player lookups |
+Thirteen surfaces in one class becomes unreadable fast. One partial-class file per concern keeps each thread guard and claim key next to the code it protects: **lifecycle** (soft-dep acquisition, suppression, config), **event bridge** (subscribe / unsubscribe, hydration, every handler), **menu manager** (map vote, yes/no votes, team pick, side pick, claim guards), **captain flow** (the `!captain` / `!volunteer_captain` multi-step flows), **HUD manager** (ready counter, tallies, timeout, knife banner, respawn re-apply) and **helpers** (`Plain()`, `Loc()`, game-thread marshalling, player lookups).
 
-See also: [API Integration](API-Integration) · [Events](Events) · [Match Flow](Match-Flow) · [Configuration](Configuration)
+---
+
+See also: [Controlling Match Flow](Controlling-Match-Flow) · [API Reference](API-Reference) · [API Integration](API-Integration) · [Events](Events) · [Match Flow](Match-Flow) · [Configuration](Configuration)

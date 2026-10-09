@@ -19,6 +19,7 @@ Config file location: `csgo/addons/swiftlys2/plugins/MixScrims/config.jsonc`
 | `PreventNotPickedPlayersFromJoiningOngoingMatch` | `bool` | `false` | Prevents players who weren't picked from joining an ongoing match |
 | `KickPlayersNotInMatch` | `bool` | `false` | Automatically kicks players who are not participating in the match (not picked or spectating) |
 | `SkipTeamPicking` | `bool` | `false` | Skips the team picking state and assigns teams randomly |
+| `SkipKnifeRoundWhenPickingAndCaptainsDisabled` | `bool` | `false` | Starts the match directly once teams are assigned, with no knife round. Only takes effect when `DisableCaptains` **and** `SkipTeamPicking` are both `true` — on any other setup the knife round still runs. **Cost:** the captainless whole-team starting-side vote happens after the knife round, so enabling this gives that vote up as well. Starting sides are whatever team assignment produced, and nothing re-decides them. |
 | `AllowVolunteerCaptains` | `bool` | `false` | Allows players to volunteer themselves as captains |
 | `SkipMapVoting` | `bool` | `false` | Skips map voting and uses the first configured map |
 | `DisableCaptains` | `bool` | `false` | Completely disables the captain system |
@@ -36,8 +37,8 @@ Config file location: `csgo/addons/swiftlys2/plugins/MixScrims/config.jsonc`
 | `PunishPlayerLeaves` | `bool` | `false` | Enables the player leave punishment system |
 | `PlayerLeavePunishment` | `object` | See [LeavePunishment](#leavepunishment-object) | Configuration for player leave punishment settings |
 | `Commands` | `object` | See [Commands](#commands-object) | Dictionary of command configurations with permissions and aliases |
-| `SuppressBuiltInMenus` (v2.0.0) | `bool` | `false` | When true, MixScrims skips every `Core.MenusAPI.OpenMenuForPlayer` site so a consumer plugin can render its own UI. Since v1.12.0 this also makes `!captain` / `!volunteer_captain` raise `CaptainMenuRequested` / `VolunteerCaptainMenuRequested` instead of acting, and accept a bare arg-less form. Only enable this with a consumer plugin attached. See [API Integration — Presentation Suppression](API-Integration#presentation-suppression). |
-| `SuppressBuiltInCenterHtml` (v2.0.0) | `bool` | `false` | When true, MixScrims skips every `SendCenterHTML` broadcast (ready counter, timeout timer, vote-kick progress, surrender banner). Same opt-in pattern. |
+| `SuppressBuiltInMenus` | `bool` | `false` | When true, MixScrims skips every `Core.MenusAPI.OpenMenuForPlayer` site so a consumer plugin can render its own UI. This also makes `!captain` / `!volunteer_captain` raise `CaptainMenuRequested` / `VolunteerCaptainMenuRequested` instead of acting, and accept a bare arg-less form. Only enable this with a consumer plugin attached. See [API Reference — Presentation suppression](API-Reference#presentation-suppression). |
+| `SuppressBuiltInCenterHtml` | `bool` | `false` | When true, MixScrims skips every `SendCenterHTML` broadcast (ready counter, timeout timer, vote-kick progress, surrender banner). Same opt-in pattern. |
 
 ## Maps Configuration
 

@@ -29,8 +29,10 @@
 | **[Match Flow](Match-Flow)** | How matches progress through states |
 | **[Localization](Localization)** | Multi-language support |
 | **[Building](Building)** | Build from source |
-| **[API Integration](API-Integration)** | Use the plugin API |
+| **[API Integration](API-Integration)** | How the plugin API fits together |
+| **[API Reference](API-Reference)** | Every `IMixScrims` member |
 | **[Events](Events)** | Event reference for consumer plugins |
+| **[Controlling Match Flow](Controlling-Match-Flow)** | Drive votes, picks and sides from your own plugin |
 | **[Replacing the Built-in UI](Replacing-The-Built-In-UI)** | Step-by-step: build a custom Panorama menu + HUD plugin |
 | **[Contributing](Contributing)** | Contribute to the project |
 

@@ -33,8 +33,6 @@ All commands support customizable aliases defined in configuration.
 
 ## Bare (arg-less) captain commands
 
-*(v1.12.0+)*
-
 `!captain` and `!volunteer_captain` normally require a `<t/ct>` team argument, and omitting it prints the usage message. That is unchanged for standard servers.
 
 When a consumer plugin has enabled **built-in menu suppression** (`SuppressBuiltInMenus` config flag, or `IMixScrims.SetBuiltInMenusSuppressed(true)` at runtime), both commands additionally accept the **bare form**:
@@ -48,7 +46,7 @@ When a consumer plugin has enabled **built-in menu suppression** (`SuppressBuilt
 
 Under suppression the commands **announce** the request rather than acting on it — the consumer plugin renders the picker and completes the flow through the API. All existing validation still runs first: the `managemix` permission gate on `!captain`, the `DisableCaptains` check, and the Warmup / MapLoading / MapChosen state check. A player without permission never triggers the event.
 
-If suppression is enabled with no consumer plugin subscribed, both commands become inert — the same as map voting, team picking and side selection already are under suppression. See [Events — Menu requests](Events#menu-requests) and [API Integration](API-Integration#match-flow-drivers).
+If suppression is enabled with no consumer plugin subscribed, both commands become inert — the same as map voting, team picking and side selection already are under suppression. See [Events — Menu requests](Events#menu-requests) and [API Reference — Match flow drivers](API-Reference#match-flow-drivers).
 
 ## Customizing Commands
 

@@ -26,7 +26,7 @@ The full set of values in the `MatchState` enum. These are the exact string name
 | `PickingStartingSide` | Choosing sides after knife |
 | `Match` | Competitive match in progress |
 | `Timeout` | Team timeout active |
-| `Ended` | Match finished |
+| `Ended` | Match finished, resetting to warmup |
 | `Reset` | Match resetting |
 
 ---
@@ -76,6 +76,7 @@ Democratic map selection where players vote for their preferred map.
 
 **What Happens:**
 - Voting menu opens for all ready players
+- A player who connects while the vote is already running is shown the vote menu too, a couple of seconds after they join
 - 30-second voting window (configurable via `DefaultVoteTimeSeconds`)
 - Players can change votes using `!revote`
 - Real-time vote count displayed
@@ -210,14 +211,15 @@ Captains alternate picking players for their teams.
 - `!mix_reset` - Reset match
 - `!mix_start` - Force advance (auto-assigns remaining players)
 
-**Transitions To:** Knife Round
+**Transitions To:** Knife Round (or straight to Match when the knife round is skipped — see below)
 
 ---
 
 ### 7. KNIFE ROUND
 
 **State:** `MatchState.KnifeRound`  
-**Config:** `knife_round.cfg`
+**Config:** `knife_round.cfg`  
+**Skippable:** Yes, but only when all three of `SkipKnifeRoundWhenPickingAndCaptainsDisabled`, `DisableCaptains` and `SkipTeamPicking` are enabled
 
 Knife-only round to determine which team gets to choose starting side.
 
@@ -229,6 +231,10 @@ Knife-only round to determine which team gets to choose starting side.
 - Winning captain gets side selection menu
 - Adds competitive element to match start
 
+**When Skipped:**
+- The match starts immediately after teams are assigned
+- Side Selection is skipped with it, including the whole-team vote that captainless servers would otherwise get — starting sides are whatever team assignment produced
+
 **Player Actions:**
 - Play knife round normally
 - Only knives available
@@ -236,7 +242,7 @@ Knife-only round to determine which team gets to choose starting side.
 **Admin Actions:**
 - `!mix_reset` - Reset entire match
 
-**Transitions To:** Picking Starting Side
+**Transitions To:** Picking Starting Side (or Match when skipped)
 
 ---
 
@@ -366,12 +372,12 @@ Team has voted to surrender the match.
 
 **State:** `MatchState.Ended`
 
-Match has completed naturally or via surrender.
+Match has completed naturally or via surrender. Set when CS2 raises the end-of-match win panel, which makes it the signal a consumer watches for the clinch — `MatchEnded` is raised first, carrying the final scores.
 
 **What Happens:**
 - Match results displayed
-- Win/loss recorded
-- Server returns to warmup
+- Server returns to warmup after ten seconds
+- A player who disconnects in that window is not punished for leaving
 - Players can start new match
 
 **Transitions To:** Warmup (automatic reset or admin command)
@@ -450,7 +456,7 @@ Different configuration options affect the match flow:
 
 ## State Monitoring
 
-Other plugins can monitor match states via the API (v2.0.0+):
+Other plugins can monitor match states via the API:
 
 ```csharp
 using MixScrims.Contract;
@@ -467,11 +473,13 @@ The event delegate is `event Action<MatchState, MatchState>?`, so both handler a
 **See Also:**
 
 - [Events](Events) — full event reference (state, ready, captains, map voting, knife, timeout, surrender, vote kick, match end)
-- [API Integration](API-Integration) — snapshot queries and presentation suppression
+- [API Reference](API-Reference) — snapshot queries and presentation suppression
+- [Controlling Match Flow](Controlling-Match-Flow) — how a consumer plugin *drives* these transitions, rather than what they are
 
 ---
 
 **Related Pages:**
 - [Commands](Commands) - Commands available in each state
 - [Configuration](Configuration) - Configure state behavior
-- [API Integration](API-Integration) - Monitor states programmatically
+- [API Reference](API-Reference) - Monitor states programmatically
+- [Controlling Match Flow](Controlling-Match-Flow) - Advance states from your own plugin
