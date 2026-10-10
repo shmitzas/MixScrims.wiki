@@ -372,7 +372,7 @@ Team has voted to surrender the match.
 
 **State:** `MatchState.Ended`
 
-Match has completed naturally or via surrender. Set when CS2 raises the end-of-match win panel, which makes it the signal a consumer watches for the clinch — `MatchEnded` is raised first, carrying the final scores.
+Match has completed naturally or via surrender. Set when CS2 raises the end-of-match win panel, which makes it the signal a consumer watches for the clinch. The state is set first, so `MatchStateChanged(Match, Ended)` arrives before `MatchEnded` — which follows immediately with the final scores, while they are still readable.
 
 **What Happens:**
 - Match results displayed

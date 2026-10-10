@@ -82,17 +82,107 @@ Three things to get right before the call:
 - **Add each player exactly once.** There is no duplicate check, so a retried seeding loop lists someone twice.
 - **Bots cannot be seeded.** These members are SteamID-keyed and every bot reads `0`. A `TestMode` line-up has to come through the pick phase, which has a [slot-keyed path](#drivers).
 
-Captains are independent of the rosters: nothing on this path elects one, so set them with `SetCtCaptain()` / `SetTCaptain()` if your flow needs them. And if the lobby should hold still while you seed, [hold phase progression](API-Reference#setphaseprogressionheld--isphaseprogressionheld) first — a ready check firing mid-seed can open map voting underneath you.
+Captains are not elected on this path, so set them with `SetCtCaptain()` / `SetTCaptain()` if your flow needs them. Do it **after** seeding, not before: called while the state is `KnifeRound` those setters append the captain to the playing roster themselves, and with no duplicate check on the adds you would list that player twice. And if the lobby should hold still while you seed, [hold phase progression](API-Reference#setphaseprogressionheld--isphaseprogressionheld) first — a ready check firing mid-seed can open map voting underneath you.
 
 ---
 
 ## Three calls that do less than they look
 
-**`StartKnifeRound()` seals the pick rosters — but only out of team picking.** At the end of the pick phase it promotes the picked rosters to the playing ones and latches them for the match. From anywhere else it runs the knife round and leaves the rosters untouched, so a knife round staged earlier — a captain election before picking, say — does not consume the pick phase that follows. For a knife round with no plugin-side flow at all, call `SetMatchState(MatchState.KnifeRound)` and exec the knife cfg yourself.
+**`StartKnifeRound()` seals the pick rosters — but only out of team picking.** At the end of the pick phase it promotes the picked rosters to the playing ones and latches them for the match. From anywhere else it runs the knife round and leaves the rosters untouched, so a knife round staged earlier — a captain election before picking, say — does not consume the pick phase that follows. It still does the full round transition for you either way; [the timeline is in the reference](API-Reference#startkniferound), and `SetMatchState(MatchState.KnifeRound)` is the one that gives you the state and nothing else.
 
-**After a match, reset before changing map: `CancelMatch()` then `ChangeMap(...)`.** Only the reset clears the playing rosters, captains and ready list; `ChangeMap()` alone carries the finished match's rosters onto the new map. The state itself is safe either way — a map change out of `Ended` comes up in `Warmup`, not `Ended`, where RTV and `!ready` are both inert.
+**After a match, reset before changing map: `CancelMatch()` then `ChangeMap(...)`.** Only the reset clears the playing rosters, captains and ready list; `ChangeMap()` alone carries the finished match's rosters onto the new map. The state itself is safe either way — a map change out of `Ended` comes up in `Warmup`, not `Ended`, where RTV and `!ready` are both inert. `ChangeMap()` only accepts maps listed in `maps.jsonc`.
 
 **Releasing `SetPhaseProgressionHeld(false)` does not re-run the decision it blocked.** The ready check is edge-triggered by `!ready`, `!unready` and disconnects, so a lobby that readied up while you held it stays exactly where it is on release. `ForceAllPlayersToReady()` will not nudge it — it only adds players who are not already ready, so against a fully-ready lobby it does nothing at all. Call `StartMapVoting()` or `StartTeamPicking()` yourself.
+
+---
+
+## Own the whole flow: holding progression
+
+[`SetPhaseProgressionHeld(true)`](API-Reference#setphaseprogressionheld--isphaseprogressionheld) is for a consumer that wants to replace MixScrims' phase order, not just render it — a pickup-match driver that elects captains from a knife round before the draft, a tournament runner on its own schedule. MixScrims keeps running every phase; it stops making the decision that ends four of them, and you make it instead.
+
+Each held decision leaves you a different problem. These are the four, in the order a match meets them.
+
+### 1. The ready threshold — recompute it yourself
+
+Held, the ready check does nothing and **raises no event of its own**, so there is no "lobby is ready" signal to subscribe to. Reproduce the decision from the pair that MixScrims uses:
+
+```csharp
+mix.PlayerReadyChanged += (_, _) => Core.Scheduler.NextTick(CheckLobby);
+
+void CheckLobby()
+{
+    if (mix.GetCurrentMatchState() is not (MatchState.Warmup or MatchState.MapChosen)) return;
+    if (mix.GetEffectiveReadyCount() < mix.GetPlayersRequiredToStart()) return;
+    StartMyFlow();
+}
+```
+
+`GetPlayersRequiredToStart()` already folds in `RequireAllConnectedPlayersToBeReady` and bots, so `>=` against `GetEffectiveReadyCount()` is the whole rule. Make `StartMyFlow()` idempotent — it is a threshold, so it can be crossed more than once.
+
+**A disconnect can cross the threshold too**, by shrinking the denominator, and `PlayerReadyChanged` only fires for a leaver who was ready. Hook CS2's own disconnect event as well, and re-check on the next tick, after MixScrims has pruned its lists.
+
+### 2. The knife round — end it from the `round_end` you caused
+
+Held, the `round_end` that would have decided the knife round is ignored: no winner, no `KnifeRoundWon`, no state change. **CS2's round restart is deliberately left armed**, so the knife round replays unless you move the match on — parking a restart with no MixScrims phase left to release it freezes the server for an hour, which is the worse failure.
+
+So drive the next phase from the same `round_end` your own end-condition produced. Do not wait for a later tick and do not let the round come back around.
+
+While the state is `KnifeRound`, MixScrims is also doing things to your round that you are inheriting:
+
+| Behaviour | Matters because |
+|---|---|
+| Nobody is respawned after freeze-time ends | A knife round you whittle down stays whittled |
+| Captains cannot change team | Set captains *after* any team moves you need, or the move is rejected |
+| Player money is zeroed at round start — for the **playing** rosters | Staged from `Warmup` those lists are empty, so nothing is zeroed. Your knife cfg owns it |
+| Team-join validation runs against the playing rosters | Same: empty lists mean no validation to inherit |
+
+### 3. The pick ladder — watch the pool, not the phase
+
+Held, a completed ladder seals the rosters and stops. **Nothing is raised and the state stays `PickingTeam`**, so there is no completion event. The ladder ends when the two picked rosters together reach `MinimumReadyPlayers`, which you can count:
+
+```csharp
+mix.PlayerPickedForTeam += (_, _, _) =>
+{
+    var picked = mix.GetPickedCtPlayers().Count + mix.GetPickedTPlayers().Count;
+    if (picked < mix.GetMinimumReadyPlayers()) return;
+    Core.Scheduler.NextTick(() => mix.StartMatch());   // or StartKnifeRound()
+};
+```
+
+Two orderings to respect. The seal runs on the **tick after** the final pick, so read the playing rosters a tick later than the event — and the seal **empties the picked rosters**, so the counts above are only readable from inside the handler. Sealing also fills any captain slot still empty, with a player of its choosing.
+
+Because the ladder's end condition is a sum across both teams, it cannot notice a lopsided split. If your flow can produce one — a captain replaced mid-draft, a roster you seeded — reconcile the two rosters yourself before starting the match.
+
+### 4. The post-match reset — the map change is yours
+
+Held, the ten-second post-match reset does not run. The match sits in `Ended`, holding the finished rosters, until you move it. `MatchEnded` still fires and `Ended` is still entered, so you have both the signal and the final scores.
+
+```csharp
+mix.MatchEnded += (winner, ct, t) => Core.Scheduler.NextTick(() =>
+{
+    mix.CancelMatch();              // applied next tick: clears rosters, captains, ready list
+    mix.ChangeMap(nextMap);         // must be a map from maps.jsonc
+});
+```
+
+That lands in `Warmup` — the state is rewritten on load, because `Ended` is a dead end where RTV and `!ready` are both inert. Leaving the hold set across the map change is fine and keeps the next cycle yours; **clearing it in `Unload` is not optional**, or the server is stranded with no one driving it.
+
+`nextMap` must name a `maps.jsonc` entry, by either `MapName` or `DisplayName`. If you pick it with a vote of your own, read the pool from [`GetConfiguredMapPool()`](API-Reference#getconfiguredmappool), which returns it during a match and whose entries feed straight back into `ChangeMap()`; [`GetVoteableMapDisplayNames()`](API-Reference#map-voting) is the live vote and is empty outside one. Run your own menu for that vote rather than `StartMapVoting()`, which loads the winning map at its own deadline.
+
+### Captains leave, and MixScrims replaces them
+
+Captain succession is **not** part of phase progression and runs while held. What it does depends on the state the captain left in, and in two of the four it picks the replacement for you:
+
+| State | On captain disconnect |
+|---|---|
+| `PickingTeam` | Clears the slot and **restarts the whole draft**. `currentPickIndex` rewinds to 0, both captains re-raise `PlayerPickedForTeam`, and `TeamPickingStarted` fires again — set [`SetNextPickingTeam()`](API-Reference#setnextpickingteam--getnextpickingteam) again if the pick order was yours |
+| `KnifeRound` · `MapChosen` · `Timeout` | **Promotes the first player on that side's playing roster** to captain, with no input from you |
+| `PickingStartingSide` | Commits "stay" on the leaver's behalf and moves the match on |
+| `Warmup` | Nothing. The slot keeps a reference to the departed player, and the getter reports `null` from then on |
+
+All four raise `CaptainRemoved`, and the two that choose a replacement raise `CaptainAssigned` after it. If your plugin decides who captains, subscribe to both and re-assert your own choice — the replacement has already been made by the time you see it.
+
+---
 
 ## Call on the game thread
 

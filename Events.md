@@ -179,13 +179,17 @@ event Action? KnifeRoundStarted;
 
 Fires once when the plugin transitions into `MatchState.KnifeRound`.
 
+Out of [`StartKnifeRound()`](API-Reference#startkniferound) that is at the *top* of the call, roughly two seconds before the round actually restarts and players spawn into it. Treat it as "a knife round is being set up", and hang anything that needs live players off a CS2 round event instead.
+
 ### `KnifeRoundWon`
 
 ```csharp
 event Action<Team /* winningTeam */>? KnifeRoundWon;
 ```
 
-Fires when the knife round is decided.
+Fires when the knife round is decided. A knife round that ends on the clock, or in a draw, still raises it — with a winner MixScrims picked at random.
+
+**Not raised at all while [phase progression is held](API-Reference#setphaseprogressionheld--isphaseprogressionheld)**, along with `PickingStartingSideStarted` and `StartingSideChosen`: the consumer owns the knife result in that mode, and MixScrims resolves nothing.
 
 ### `PickingStartingSideStarted`
 
@@ -323,6 +327,8 @@ event Action<Team /* winningTeam */, int /* ctScore */, int /* tScore */>? Match
 ```
 
 Fires once when the competitive match ends via CS2's `EventCsWinPanelMatch`. Scores are read from `Core.Game.MatchData.CTScoreTotal` and `TerroristScoreTotal`; winner is derived from the higher score. A draw (equal scores) yields `Team.None` and CT-first score ordering.
+
+`MatchState.Ended` is set just before this fires, so `MatchStateChanged(Match, Ended)` arrives first and either can serve as the clinch signal. It fires whether or not [phase progression is held](API-Reference#setphaseprogressionheld--isphaseprogressionheld); what the hold suppresses is the reset ten seconds later.
 
 **Snapshot pair:** `GetMatchScore()`
 

@@ -43,6 +43,18 @@ The price is that drivers hand you **nothing back**. A driver cannot honestly re
 
 One pair of members looks like it overlaps with the pick driver and does not. `AddPlayerToPickedCtPlayers` and its siblings append to a list and stop there: no pick index, no event, no team move, no phase progression. They are for pre-seeding a roster that was decided somewhere else — an external matchmaker, say — before the phase runs at all.
 
+## Why the hold is four decisions and not a mode
+
+Suppression changes who draws a phase. [`SetPhaseProgressionHeld`](API-Reference#setphaseprogressionheld--isphaseprogressionheld) changes who ends one — it is what a consumer reaches for when it wants a different phase order, not a different skin.
+
+The obvious design would have been a mode: a flag that makes MixScrims passive and hands the consumer the whole state machine. That was rejected, because "passive" has no honest definition here. A lot of what MixScrims does during a phase is not a decision at all — relaxing engine team limits before a side switch, keeping a player off a team they were not picked for, parking a round restart so a phase has time to run. Suspending that class of work does not hand you control, it hands you a broken server, and there is no line through it that a consumer could reason about.
+
+So the flag names four specific decisions instead — the ready threshold, the knife result, the end of the pick ladder, and the post-match reset. Those four have something in common: each is a *choice about what happens next* that a consumer plausibly wants to make differently. Everything else carries on, because everything else is machinery rather than policy.
+
+The cost of that honesty is that you have to know which four. Two things in particular look like progression and are not: `!rtv` still passes and still changes the map, and map voting still loads its winner at the deadline — because both are a *player* deciding, and the flag is about MixScrims deciding. The reference page lists them next to the four, and [Controlling Match Flow](Controlling-Match-Flow#own-the-whole-flow-holding-progression) walks each held decision with the signal you replace it with.
+
+The other consequence is that three of the four leave you nothing to subscribe to. A decision MixScrims does not take raises no event announcing that it declined, so a held ready threshold, a sealed-but-stopped pick ladder and a skipped post-match reset are all observed by reading state rather than by waiting. That is the same reason every event has a snapshot pair, applied one level up.
+
 ## Why some calls land a tick late
 
 CS2 natives are not thread-safe. Read one off the game thread and you get an access violation that kills the server process rather than failing your call, and a managed `try`/`catch` cannot catch it. So every member that resolves a player through a native needs the game thread.

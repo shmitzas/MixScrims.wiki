@@ -176,9 +176,9 @@ With the defaults, `!ready` and `!rtv` reminders are hidden during team picking,
 
 | Variable | Type | Default | Description |
 |----------|------|---------|-------------|
-| `Enabled` | `bool` | `true` | Enables or disables the `!rtv` (and `!rockthevote` alias) command entirely. When `false` the alias is not registered and the primary command silently no-ops. |
-| `MinimumPlayersRequired` | `int` | `2` | Minimum number of non-bot players that must be connected before any RTV vote will be accepted. |
-| `MinimumVotesRequired` | `int` | `2` | Floor on the YES-vote threshold. The effective threshold is `max(MinimumVotesRequired, ceil(humans * VoteThresholdRatio))`. |
+| `Enabled` | `bool` | `false` | Enables or disables the `!rtv` (and `!rockthevote` alias) command entirely. When `false` the alias is not registered and the primary command silently no-ops. |
+| `MinimumPlayersRequired` | `int` | `1` | Minimum number of non-bot players that must be connected before any RTV vote will be accepted. |
+| `MinimumVotesRequired` | `int` | `1` | Floor on the YES-vote threshold. The effective threshold is `max(MinimumVotesRequired, ceil(humans * VoteThresholdRatio))`. |
 | `VoteThresholdRatio` | `double` | `0.5` | Fraction of connected non-bot players whose YES votes are required to pass. With the default `0.5` and 5 humans the threshold is 3; with 6 humans it stays 3; with 7 humans it is 4. |
 
 > **How it works:** `!rtv` is only usable during Warmup. Each player can vote YES at most once; re-running the command yields an "already voted" message. Bots are excluded from both the voter set and the human count. When the threshold is reached the match transitions to the Map Voting state via the standard `StartMapVotingPhase` flow. If a voter disconnects their vote is dropped and the threshold is re-checked against the new human count, which can immediately pass the RTV if enough humans left. The voter set is cleared on plugin reset, on Warmup map load, and after a successful RTV.
