@@ -62,6 +62,28 @@ Per-driver guards and rejection reasons: [API Reference — Match flow drivers](
 
 `PickingStartingSideStarted` **never fires** with captains disabled — there is no captain to prompt. It is also raised exactly once, and is skipped entirely if the captain's player reference went stale across the knife-round restart. Back it up with `GetStartingSidePicker()` when you observe `MatchStateChanged(_, PickingStartingSide)`, read on the tick *after* the state change (the state is set before the winning captain is assigned), and make your prompt idempotent so whichever path lands first wins.
 
+### Seed a roster and start a match directly
+
+An external matchmaker that already knows both line-ups needs none of the ready check, the map vote or the draft. Declare the rosters, then start:
+
+```csharp
+foreach (var steamId in ctSide) mix.AddPlayerToPlayingCtPlayers(steamId);
+foreach (var steamId in tSide)  mix.AddPlayerToPlayingTPlayers(steamId);
+mix.StartMatch();
+```
+
+Use the **playing** rosters, not the picked ones. The picked pair is the draft's working set — `StartKnifeRound()` promotes it to the playing pair at the end of the pick phase — and everything downstream reads the playing pair: the pre-match team move, `KickNotPlayingPlayers()`, the disconnect handler.
+
+`AddPlayerToPlaying*Players` appends to a list and stops there; it moves nobody. **`StartMatch()` is what applies the rosters**: it moves each listed player onto their side, and moves every *other* connected human it finds on a team to Spectator. That second half is the one to remember — seed one side only, and the other team spectates its own match.
+
+Three things to get right before the call:
+
+- **Everyone must already be connected.** The add resolves the SteamID against the live player list; a miss logs an Error and silently drops that player from the roster. It is game-thread only for the same reason.
+- **Add each player exactly once.** There is no duplicate check, so a retried seeding loop lists someone twice.
+- **Bots cannot be seeded.** These members are SteamID-keyed and every bot reads `0`. A `TestMode` line-up has to come through the pick phase, which has a [slot-keyed path](#drivers).
+
+Captains are independent of the rosters: nothing on this path elects one, so set them with `SetCtCaptain()` / `SetTCaptain()` if your flow needs them. And if the lobby should hold still while you seed, [hold phase progression](API-Reference#setphaseprogressionheld--isphaseprogressionheld) first — a ready check firing mid-seed can open map voting underneath you.
+
 ---
 
 ## Three calls that do less than they look
@@ -74,7 +96,9 @@ Per-driver guards and rejection reasons: [API Reference — Match flow drivers](
 
 ## Call on the game thread
 
-Most of `IMixScrims` resolves a player through a CS2 native. Off the game thread that is an access violation which takes the whole server down, and a `try`/`catch` around your call cannot contain it. Anything arriving from outside the game loop is off-thread — an HTTP callback, a `Task.Run` body, a Discord gateway event, an RCON reply — so marshal first, capturing primitives (SteamID, slot, name) before the hop and never carrying an `IPlayer` across it.
+Most of `IMixScrims` resolves a player through a CS2 native: the SteamID or slot you pass is looked up against the live player list, and the roster members walk `IPlayer` entries the engine owns. Off the game thread that lookup is an access violation, and .NET deliberately refuses to deliver a corrupted-state exception to a managed `catch` — so the process dies rather than your call failing. A `try`/`catch` around the call buys you nothing.
+
+Anything arriving from outside the game loop is off-thread: an HTTP callback, a `Task.Run` body, a `System.Threading.Timer` callback, a Discord gateway event, an RCON reply. Marshal first.
 
 ```csharp
 if (!Core.IsGameThread) { Core.Scheduler.NextTick(DoTheWork); return; }
@@ -85,6 +109,19 @@ if (!Core.IsGameThread) { Core.Scheduler.NextTick(DoTheWork); return; }
 Six drivers marshal internally and are safe to call from any thread: `CastMapVote`, `CastTimeoutVote`, `CastSurrenderVote`, `CastVoteKickVote`, `PickPlayerForTeam(BySlot)` and `ChooseStartingSide`. `VolunteerAsCaptain`, `SetCtCaptain(ulong)` and `SetTCaptain(ulong)` do **not** — they run synchronously, so the rule above applies to them in full. So does every snapshot query except `GetMapVoteTallies()`, `GetVoteableMapDisplayNames()` and `GetMapVoteSecondsRemaining()`, which read no native state and snapshot before returning.
 
 Events are raised on the game thread, so a handler is already in the right place. Exceptions thrown out of one are caught and logged at Warning — which means **a mistake inside your handler disappears silently**. Keep handlers cheap and non-throwing.
+
+### Carry primitives, never an `IPlayer`
+
+An `IPlayer` is dependable only on the tick you obtained it. Across a marshal hop — or out of a field you stored it in a few ticks ago — the player may have disconnected and the handle may address nothing, which is the same access violation by a slower route. MixScrims guards against it internally: its roster helpers re-read the SteamID defensively so a disposed entry cannot throw out of a predicate.
+
+Capture a primitive before the hop, re-resolve on the other side.
+
+| Carry | Why |
+|---|---|
+| `IPlayer.PlayerID` — the slot | The stable key. Addresses bots and humans alike, and is what MixScrims compares rosters on |
+| SteamID64 | Fine for humans. Every bot reads `0`, so it cannot address one |
+| A name | Display only — two players can share one |
+| `IPlayer` | **Never.** Re-resolve from the slot on the game thread |
 
 ---
 

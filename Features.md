@@ -51,7 +51,7 @@ Discourage match abandonment with automatic punishment:
 - Grace period before punishment applies (default: 5 minutes)
 - Customizable ban commands and durations
 - Helps maintain match integrity
-- See [Configuration](Configuration#player-leave-punishment-configuration) for details
+- See [Configuration](Configuration#leavepunishment-object) for details
 
 ### Discord Integration
 Keep your community informed with rich webhook notifications:

@@ -21,7 +21,7 @@ Subscriptions are **not** detached on consumer unload — every `+=` needs a mat
 
 ## Thread affinity
 
-Most members resolve a player through a CS2 native, so they require the game thread. Off it the native read is an access violation that no `try`/`catch` can contain. The exceptions are exhaustive:
+Most members resolve a player through a CS2 native — the SteamID or slot you pass is looked up against the live player list, and the roster members walk engine-owned `IPlayer` entries — so they require the game thread. Off it that lookup is an access violation, and .NET refuses to deliver a corrupted-state exception to a managed `catch`, so the process dies rather than the call failing. The exceptions are exhaustive:
 
 | Members | Game thread |
 |---|---|
@@ -32,6 +32,8 @@ Most members resolve a player through a CS2 native, so they require the game thr
 | The six [match flow drivers](#match-flow-drivers) | Not required — guards run inline, the handler is deferred to the next game tick |
 
 **`VolunteerAsCaptain`, `SetCtCaptain(ulong)` and `SetTCaptain(ulong)` are not drivers in this sense — they run synchronously and require the game thread.**
+
+**Never carry an `IPlayer` across a marshal hop, or store one in a field.** It is dependable only on the tick you obtained it. Capture `IPlayer.PlayerID` — the slot, which addresses bots and humans alike and is what MixScrims compares rosters on — and re-resolve on the game thread. See [Controlling Match Flow](Controlling-Match-Flow#carry-primitives-never-an-iplayer).
 
 Events are raised on the game thread as a synchronous side-effect of the mutation that triggered them. An exception thrown out of a subscriber is caught and logged at Warning; it never reaches MixScrims' own code path.
 
@@ -189,7 +191,7 @@ Every event has a matching read here. All return zero / empty values outside the
 | `int GetRemainingTimeoutsCt()` | CT timeouts left, starting from the `Timeouts` config value |
 | `int GetRemainingTimeoutsT()` | T timeouts left |
 
-There is no tally getter for the timeout vote.
+There is no tally getter for the timeout vote. Its pass threshold sits one *below* its electorate, so a passing timeout closes before every vote is in; track the count locally from `TimeoutVoteCast` if you need to show one.
 
 ### Vote kick
 
@@ -561,6 +563,8 @@ These four mutators are **roster list manipulation only**. They do not move the 
 | `void RemovePlayerFromPlayingTPlayers(ulong steamId)` | Removes from the active T roster list |
 
 Roster list manipulation only, with the same limits as the picked rosters above.
+
+This is the pair an external matchmaker seeds before calling `StartMatch()` — which is what actually moves players onto their sides, and moves everyone else to Spectator. See [Controlling Match Flow](Controlling-Match-Flow#seed-a-roster-and-start-a-match-directly). Each add resolves the SteamID against the live player list, logs an Error and drops the player if that fails, and performs no duplicate check.
 
 ## Punishment queue
 
