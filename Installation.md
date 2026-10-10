@@ -148,9 +148,9 @@ Edit the generated configuration files:
 {
   "MapsConfig": {
     "Maps": [
-      { "MapName": "de_mirage", "DisplayName": "Mirage", "WorkshopId": "", "CanBeVoted": true, "IsWorkshopMap": false },
-      { "MapName": "de_dust2", "DisplayName": "Dust2", "WorkshopId": "", "CanBeVoted": true, "IsWorkshopMap": false }
-      // Add more maps...
+      { "MapName": "de_mirage", "DisplayName": "Mirage", "WorkshopId": "", "CanBeVoted": true },
+      { "MapName": "de_dust2", "DisplayName": "Dust2", "WorkshopId": "", "CanBeVoted": true }
+      // Add more maps. Set WorkshopId to load a map from the Workshop.
     ]
   }
 }

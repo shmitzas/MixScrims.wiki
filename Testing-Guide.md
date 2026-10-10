@@ -650,10 +650,13 @@ A structured reference for verifying correct plugin behaviour across every match
 - [ ] `!maps` does **not** list it. `!maplist_all` **does** list it.
 - [ ] Admin `!map de_excluded_map` can still change to it.
 
-### 19b — Workshop map (`IsWorkshopMap: true`, `WorkshopId` set)
+### 19b — Workshop map (`WorkshopId` set)
 
 - [ ] Map appears in vote menu with its `DisplayName`.
-- [ ] On selection, `host_workshop_map <WorkshopId>` is executed (check console).
+- [ ] On selection, `nextlevel <WorkshopId>` then `host_workshop_map <WorkshopId>` are executed (check console).
+- [ ] Same entry written as `"ws:<WorkshopId>"` loads the identical map.
+- [ ] An official map instead executes `nextlevel <MapName>` then `changelevel <MapName>`.
+- [ ] A `maps.jsonc` still carrying `IsWorkshopMap` loads without error and both map kinds still change correctly.
 
 ### 19c — All maps excluded from vote
 

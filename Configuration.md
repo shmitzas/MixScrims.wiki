@@ -50,8 +50,9 @@ The map pool is configured in a separate file under the `MapsConfig` section.
 {
   "MapsConfig": {
     "Maps": [
-      { "MapName": "de_mirage", "DisplayName": "Mirage", "WorkshopId": "", "CanBeVoted": true, "IsWorkshopMap": false },
-      { "MapName": "de_dust2", "DisplayName": "Dust2", "WorkshopId": "", "CanBeVoted": true, "IsWorkshopMap": false }
+      { "MapName": "de_mirage", "DisplayName": "Mirage", "WorkshopId": "", "CanBeVoted": true },
+      { "MapName": "de_dust2", "DisplayName": "Dust2", "WorkshopId": "", "CanBeVoted": true },
+      { "MapName": "de_cache", "DisplayName": "Cache", "WorkshopId": "3070596702", "CanBeVoted": true }
     ]
   }
 }
@@ -65,9 +66,12 @@ Each entry in the `Maps` array uses the following properties:
 |----------|------|---------|-------------|
 | `MapName` | `string` | `""` | Technical CS2 map name (e.g., `de_mirage`) |
 | `DisplayName` | `string` | `""` | Friendly name displayed to players in menus (e.g. `Mirage`) |
-| `WorkshopId` | `string` | `""` | Workshop map ID (leave empty for official maps) |
+| `WorkshopId` | `string` | `""` | Workshop item ID. Leave empty for an official map |
 | `CanBeVoted` | `bool` | `true` | Whether this map appears in the voting menu |
-| `IsWorkshopMap` | `bool` | `false` | Set to `true` for workshop maps. If `true`, `WorkshopId` must be provided |
+
+**`WorkshopId` is what makes an entry a workshop map** — there is no second flag to keep in step with it. Write it bare (`"3070596702"`) or prefixed (`"ws:3070596702"`); both resolve to the same item. An entry with an empty `WorkshopId` loads by `MapName`, and so does one whose `WorkshopId` is not a usable ID.
+
+> An older `IsWorkshopMap` property no longer exists. A `maps.jsonc` that still carries it keeps working — the key is ignored — so you can leave it in place or delete it. Deleting it is tidier, and worth doing if any entry ever had `IsWorkshopMap: false` alongside a real `WorkshopId`: that map used to load as an official one and now loads from the Workshop, which is the behaviour the ID always implied.
 
 ### Default Map Pool
 

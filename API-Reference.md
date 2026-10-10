@@ -248,16 +248,26 @@ public sealed record MapPoolEntry(
     string MapName,
     string DisplayName,
     string WorkshopId,
-    bool CanBeVoted);
+    bool CanBeVoted)
+{
+    public bool IsWorkshop { get; }   // derived from WorkshopId
+}
 ```
 
 **It is independent of match state** — it reads the config and nothing else, so it returns the whole pool during a live match, which is what separates it from [`GetVoteableMapDisplayNames()`](#map-voting). It is also unfiltered: entries with `CanBeVoted: false` are present, because a map excluded from voting is still loadable through [`ChangeMap()`](#changemap). Filter on the flag yourself if you are building a vote.
 
 `maps.jsonc` reloads on change and this member re-reads it per call, so call it when you need the pool rather than caching it at load.
 
-Every entry round-trips into [`ChangeMap()`](#changemap): `MapName` and `DisplayName` both resolve as its `mapName`, and `WorkshopId` as its `workshopId`. One rule — **`WorkshopId` is empty for an official map**, and `ChangeMap()` rejects an empty argument, so pass it only when it is non-empty and fall back to `MapName`. Two entries sharing a string across `MapName` and `DisplayName` resolve to whichever comes first in the file.
+Every entry round-trips into [`ChangeMap()`](#changemap): `MapName` and `DisplayName` both resolve as its `mapName`, and `WorkshopId` as its `workshopId`. Branch on `IsWorkshop` to pick which one to pass — it is derived from `WorkshopId`, so the two can never disagree:
 
-The only values omitted from the result are entries whose `MapName`, `DisplayName` and `WorkshopId` are all empty, which `ChangeMap()` could never resolve either.
+```csharp
+if (entry.IsWorkshop) mix.ChangeMap(workshopId: entry.WorkshopId);
+else                  mix.ChangeMap(entry.MapName);
+```
+
+`WorkshopId` is empty for an official map, and `ChangeMap()` rejects an empty argument — which is the whole reason for the branch. When it is set it is the bare item ID, with any `ws:` prefix in `maps.jsonc` already stripped, so it is ready to pass on as-is. Two entries sharing a string across `MapName` and `DisplayName` resolve to whichever comes first in the file.
+
+The only values omitted from the result are entries that carry no usable identifier at all — no `MapName`, no `DisplayName` and no workshop ID — which `ChangeMap()` could never resolve either.
 
 ---
 
@@ -564,7 +574,7 @@ Moving the state off `MapVoting` afterwards does stop the load — the deadline 
 
 ### `ChangeMap()`
 
-Both arguments are looked up in `maps.jsonc`. `mapName` matches either `MapName` or `DisplayName`, case-insensitively. A map the server can load but the config does not list is **not** changeable through this member — it logs an Error and returns. So does calling it with both arguments empty.
+Both arguments are looked up in `maps.jsonc`. `mapName` matches either `MapName` or `DisplayName`, case-insensitively. `workshopId` matches on the item ID itself, so a bare `3070596702` and a prefixed `ws:3070596702` find the same entry whichever form the config uses. A map the server can load but the config does not list is **not** changeable through this member — it logs an Error and returns. So does calling it with both arguments empty.
 
 **The pool it resolves against is [`GetConfiguredMapPool()`](#getconfiguredmappool).** Every `MapName` and `DisplayName` that member returns is accepted here, so a consumer running its own map menu can hand a chosen entry straight back, including one marked `CanBeVoted: false`. [`GetVoteableMapDisplayNames()`](#map-voting) and `MapVotingStarted` carry the *live vote* instead, which is empty outside one.
 
