@@ -4,12 +4,13 @@ MixScrims supports multiple languages through Swiftly's JSONC-based localization
 
 ## Requirements
 
-**CRITICAL:** Only CS2-supported languages will work. The language code must match CS2's language system exactly, otherwise English fallback will be used.
+The language code must match CS2's language system exactly. Anything else falls back to English.
 
 **Translation Files Location:**
 ```
 csgo/addons/swiftlys2/plugins/MixScrims/resources/translations/
 ├── en.jsonc          # English (default)
+├── lt.jsonc          # Lithuanian
 ├── pt-BR.jsonc       # Portuguese (Brazil)
 ├── zh-CN.jsonc       # Simplified Chinese
 └── [cs2-lang].jsonc  # Your CS2-supported language
@@ -24,27 +25,45 @@ Swiftly automatically detects player language from Steam/CS2 settings.
 All translation keys are in `en.jsonc`. Main categories:
 
 - **server_prefix** - Chat message prefix
-- **announcement.*** - Ready status, captains, timeouts, map voting, state changes, team picking, knife round, surrender, vote kick
+- **announcement.*** - Ready status, captains, timeouts, map voting, state changes, team
+  picking, knife round, surrender, vote kick
 - **command.*** - Command responses
 - **command_reminders.*** - Periodic reminders
 - **error.*** - Error messages
 - **info.*** - Disconnects, clan tags, center messages
 - **menu.*** - Voting and picking menus
 
-**~95+ keys total.** Refer to en.jsonc for complete list.
+**147 keys.** Refer to en.jsonc for the complete list.
 
 ---
 
 ## Format Rules
 
 ### Colors
-Available: `[default]`, `[darkred]`, `[green]`, `[lightyellow]`, `[lightblue]`, `[olive]`, `[lime]`, `[red]`, `[purple]`, `[grey]`, `[yellow]`, `[gold]`, `[silver]`, `[blue]`, `[darkblue]`, `[bluegrey]`, `[magenta]`, `[lightred]`
+
+| Family | Codes |
+|--------|-------|
+| Red | `[red]`, `[darkred]`, `[lightred]` |
+| Green | `[green]`, `[lime]`, `[olive]` |
+| Blue | `[blue]`, `[lightblue]`, `[darkblue]`, `[bluegrey]` |
+| Yellow / orange | `[yellow]`, `[lightyellow]`, `[gold]`, `[orange]` |
+| Purple | `[purple]`, `[lightpurple]`, `[magenta]` |
+| Neutral | `[default]`, `[white]`, `[grey]`, `[gray]`, `[silver]` |
+
+That is every code SwiftlyS2 accepts; `[grey]` and `[gray]` are the same colour. The header
+comment inside `en.jsonc` lists a shorter set and omits `[orange]`, which the file itself uses
+23 times — the table above is the one to trust.
+
+Only eight of the codes appear in the shipped `en.jsonc` at all: `[default]` (144 uses),
+`[lime]` (63), `[red]` (62), `[gold]` (30), `[lightblue]` (24), `[orange]` (23), `[darkred]`
+(2) and `[grey]` (2). The other fourteen are available but unused.
 
 ### Placeholders
 Use `{0}`, `{1}`, `{2}`, etc. - must match en.jsonc exactly.
 
 ### HTML Tags
-Some center messages use HTML. See [Swiftly HTML Styling Documentation](https://swiftlys2.net/docs/guides/html-styling/)
+Some center messages use HTML.
+See [Swiftly HTML Styling Documentation](https://swiftlys2.net/docs/guides/html-styling/)
 
 ---
 
@@ -63,10 +82,10 @@ Some center messages use HTML. See [Swiftly HTML Styling Documentation](https://
 
 ```jsonc
 {
-  // ❌ Wrong - don't change keys
-  "ankündigung.bereit": "[[red]{0}[default]/[lime]{1}[default]] Spieler bereit"
-  
-  // ✅ Correct - keep keys, translate values, preserve colors & placeholders
+  // ❌ Wrong - placeholders reordered, [default] dropped
+  "announcement.ready_status": "[[lime]{1}/[red]{0}] Spieler bereit"
+
+  // ✅ Correct - only the text is translated
   "announcement.ready_status": "[[red]{0}[default]/[lime]{1}[default]] Spieler bereit"
 }
 ```
@@ -75,51 +94,24 @@ Some center messages use HTML. See [Swiftly HTML Styling Documentation](https://
 
 ## Command Reminders
 
-Configure in plugin settings:
+Entries are bare key names - the `command_reminders.` prefix is added at lookup.
+
 ```jsonc
-"CommandRemindersLocalization": [
-  "command_reminders.timeout",
-  "command_reminders.ready",
-  "command_reminders.reset",
-  "command_reminders.invite"
-]
+"CommandRemindersLocalization": ["timeout", "ready", "invite", "rtv"]
 ```
 
 ---
 
-## Troubleshooting
+## Translation file not loading
 
-### Translation Not Loading
-- Verify CS2 supports the language
-- Check language code is exact
-- File location: `resources/translations/`
-- Filename: `[cs2-code].jsonc`
-- Validate JSONC syntax
-- UTF-8 without BOM encoding
-- Restart server or reload plugin
+Everything else is on the [Troubleshooting](Troubleshooting) page; this one symptom is specific
+to translations.
 
-### Placeholders Show Literally
-- Match en.jsonc placeholder count and order exactly
-- Check syntax: `{0}` not `{ 0 }` or `{O}`
-
-### Missing Messages
-- All keys from en.jsonc must be present
-- Don't add or remove keys
+- Verify CS2 supports the language, and that the filename is the exact CS2 code
+- The file belongs in `resources/translations/`, next to `en.jsonc`
+- Restart the server or reload the plugin — translations are read at load
 
 ---
 
-## Checklist
-
-- [ ] CS2 supports this language
-- [ ] Correct CS2 language code
-- [ ] All keys from en.jsonc present
-- [ ] No extra keys added
-- [ ] Placeholders preserved
-- [ ] Color codes intact
-- [ ] Valid JSONC syntax
-- [ ] UTF-8 without BOM
-- [ ] Tested in-game
-
----
-
-**Related:** [Configuration](Configuration) | [Contributing](Contributing) | [Installation](Installation)
+**Related:** [Troubleshooting](Troubleshooting) | [Configuration](Configuration) |
+[Contributing](Contributing) | [Installation](Installation)

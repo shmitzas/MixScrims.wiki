@@ -1,5 +1,3 @@
-# 🔨 Building from Source
-
 This guide will help you build the MixScrims plugin from source code.
 
 ---
@@ -24,23 +22,17 @@ git clone https://github.com/Shmitzas/MixScrims-SwiftlyS2.git
 cd MixScrims-SwiftlyS2
 ```
 
-This downloads the project to your computer.
-
 ### 2. Build the Project
 
 ```bash
 dotnet build -c Release
 ```
 
-This compiles the code into executable files. The `-c Release` flag creates an optimized version.
-
 ### 3. Publish the Plugin
 
 ```bash
 dotnet publish -c Release
 ```
-
-This creates the final plugin files ready to use on your server.
 
 ---
 
@@ -76,13 +68,19 @@ MixScrims/build/publish/MixScrims/
 
 4. **Publish when ready**: `dotnet publish -c Release`
 
-### Hot Reload Support
+### Applying Changes
 
-Swiftly supports hot reload, which means you can make changes and see them without restarting the server completely. Just rebuild and the changes will load.
+Rebuild, publish, copy the output over the plugin folder on your server, then restart it.
+
+`config.jsonc`, `maps.jsonc` and `discord_config.jsonc` are re-read when the file changes, so
+config edits need no restart. Command names and aliases stay bound until the plugin reloads.
 
 ---
 
 ## Common Issues
+
+Build-time problems only. Anything that goes wrong once the plugin is on a server is on the
+[Troubleshooting](Troubleshooting) page.
 
 **"dotnet command not found"**
 - Make sure .NET 10 SDK is installed
@@ -104,5 +102,3 @@ After building:
 1. Copy the `MixScrims` folder from `build/publish/` to your server's Swiftly plugins directory
 2. Configure the plugin (see [Configuration](Configuration))
 3. Restart your server
-
-Happy coding! 🚀

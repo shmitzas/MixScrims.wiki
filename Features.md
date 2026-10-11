@@ -1,9 +1,33 @@
-MixScrims provides a complete suite of features for running professional-quality PUG matches on your CS2 server.
+- [Core Features](#core-features)
+  - [Full In-Game Match Management](#full-in-game-match-management)
+  - [Automated Match Flow](#automated-match-flow)
+  - [Team Timeout System](#team-timeout-system)
+  - [Surrender System](#surrender-system)
+  - [Vote Kick System](#vote-kick-system)
+  - [Player Leave Punishment](#player-leave-punishment)
+  - [Auto Reset on Leave](#auto-reset-on-leave)
+  - [Discord Integration](#discord-integration)
+  - [Map Voting System](#map-voting-system)
+  - [Rock the Vote](#rock-the-vote)
+  - [Captain System](#captain-system)
+  - [Knife Round](#knife-round)
+  - [Auto-Configuration](#auto-configuration)
+  - [Configuration Options](#configuration-options)
+  - [Command System & Permissions](#command-system--permissions)
+  - [Chat Announcement System](#chat-announcement-system)
+  - [Multi-Language Support](#multi-language-support)
+  - [Plugin API](#plugin-api)
+- [State Control Options](#state-control-options)
+- [Testing Features](#testing-features)
+- [Match Quality Features](#match-quality-features)
+- [Feature Summary Table](#feature-summary-table)
 
 ## Core Features
 
 ### Full In-Game Match Management
-Everything is managed directly on the server through chat commands and menus. No external panels, websites, or third-party services required. Players can start, manage, and complete matches entirely within the game.
+Everything is managed directly on the server through chat commands and menus. No external
+panels, websites, or third-party services required. Players can start, manage, and complete
+matches entirely within the game.
 
 ### Automated Match Flow
 The plugin handles the entire match lifecycle automatically:
@@ -14,7 +38,8 @@ The plugin handles the entire match lifecycle automatically:
 - **Knife Round** - Determine starting sides
 - **Competitive Match** - Full CS2 competitive rules
 
-Each state transitions smoothly to the next, with clear announcements and instructions for players.
+Every transition is automatic. [Match Flow](Match-Flow) lists what each state requires of
+players and which server config it execs.
 
 ### Team Timeout System
 Teams can call tactical timeouts during matches:
@@ -22,18 +47,19 @@ Teams can call tactical timeouts during matches:
 - Configurable number of timeouts per team (default: 3)
 - Adjustable timeout duration (default: 60 seconds)
 - Vote initiated with `!timeout` or `!pause` command
-- Prevents abuse through voting system
 
 ### Surrender System
-Teams can vote to end the match early:
+Teams can vote to end the match early with `!surrender` / `!gg`:
 - Unanimous — every player in the team must vote Yes
-- Ends match immediately if passed
-- Useful for unbalanced matches or when players need to leave
-- Initiated with `!surrender` or `!ff` command
+- Available during the knife round and the live match
+- Ends the match immediately if it passes
+- No config keys of its own: the vote is always on and the unanimity rule is fixed in the
+  plugin source. Only the `gg` alias is editable, through the shared
+  [Commands](Configuration#commands-object) object
 
 ### Vote Kick System
 Remove disruptive players from an active match through team consensus:
-- Available during the Match state only
+- Available during the Match state by default
 - Calling player nominates a teammate for removal
 - All other teammates must vote **Yes** to proceed — unanimous agreement required
 - A single **No** vote immediately cancels the kick
@@ -44,29 +70,45 @@ Remove disruptive players from an active match through team consensus:
 - Spectators and bots are excluded
 - Initiated with `!votekick <name>` or `!vk <name>` command
 - Can be disabled via `VoteKick.Enabled: false`
-- A consumer plugin may switch the vote server-wide (`SetServerWideVoteKick`), which drops the Match-state and same-team restrictions and passes the kick on a ratio of the players present instead of unanimity
+- A consumer plugin may switch the vote server-wide
+  ([`SetServerWideVoteKick`](API-Reference#server-wide-vote-kick)), dropping the Match-state and
+  same-team restrictions. It then runs in every state except `MapLoading`, `MapChosen`, `Reset`
+  and `Ended`, and passes on a ratio of the players present instead of unanimity
 
 ### Player Leave Punishment
 Discourage match abandonment with automatic punishment:
 - Configurable sensitivity levels (match only, knife round+, team picking+)
 - Grace period before punishment applies (default: 5 minutes)
 - Customizable ban commands and durations
-- Helps maintain match integrity
 - See [Configuration](Configuration#leavepunishment-object) for details
 
+### Auto Reset on Leave
+Ends a match that no longer has the players to finish it, instead of leaving it half-empty:
+- Off by default (`AutoResetOnLeave.Enabled`)
+- Triggers when the non-bot players across the CT and T rosters together drop below
+  `MinimumPlayersRequired`, which is `0` — i.e. the check is off — until you raise it
+- Warns in chat and waits out `GracePeriodSeconds` (default: 30) before acting, so a
+  reconnect cancels the reset
+- Skipped during Warmup, Map Loading and Map Chosen; active in every other state
+- If the last human leaves, the reset is deferred to the next player's join, because an empty
+  server hibernates and timers stop firing
+- See [Configuration](Configuration#autoresetonleaveconfig-object) for details
+
 ### Discord Integration
-Keep your community informed with rich webhook notifications:
+`!invite` posts to every webhook configured in `discord_config.jsonc`:
 - Send invites when server needs more players
 - **Rich Discord embeds** with customizable colors, fields, and formatting
 - Configurable webhook messages with role mentions
-- Server connect info included automatically
+- `{0}` is the only placeholder, and it becomes the number of players still needed. There is no
+  `{1}` — a connect address has to be written into the text yourself. See
+  [Configuration](Configuration#the-0-placeholder)
 - Cooldown system prevents spam (default: 5 minutes)
 - Multiple webhook support for different Discord servers/channels
-- Configured in separate `discord_config.jsonc` file
+- Configured in separate `discord_config.jsonc` file, and on by default (`EnableDiscordInvites`)
 - Initiated with `!invite` or `!inv` command
 
 ### Map Voting System
-Democratic map selection with smart features:
+The pool comes from `maps.jsonc` and the vote runs once warmup ends:
 - All ready players vote for preferred map
 - Configurable voting duration (default: 30 seconds)
 - Players can change votes with `!revote` command
@@ -75,6 +117,21 @@ Democratic map selection with smart features:
 - Individual maps can be marked as non-votable while remaining in pool
 - Vote results announced in real-time
 - Custom display names for map presentation
+
+### Rock the Vote
+Players can bring the map vote forward from warmup with `!rtv` / `!rockthevote`:
+- Off by default (`Rtv.Enabled`); while off the command does nothing and the
+  `!rockthevote` alias is never registered
+- Usable during Warmup only
+- Needs `Rtv.MinimumPlayersRequired` humans connected (default: 1) before any vote counts
+- Passes at `max(MinimumVotesRequired, ceil(humans × VoteThresholdRatio))` Yes votes — half
+  the humans on the server by default
+- Bots are excluded from both the voter set and the human count
+- One vote per player; running the command again answers "already voted"
+- A voter who disconnects loses their vote, and the lower threshold is re-checked — which can
+  pass the vote there and then
+- Passing moves the match to Map Voting, with the running map excluded from the menu
+- See [Configuration](Configuration#rtvconfig-object) for details
 
 ### Captain System
 Flexible team leader selection:
@@ -91,149 +148,128 @@ Fair side selection through skill-based competition:
 - Round clock running out (or a draw) picks a random winner, so the match never stalls
 - Options: `!stay` to keep sides or `!switch` to swap
 - Menu-based selection available
-- Creates competitive atmosphere from the start
 
 ### Auto-Configuration
-Server automatically executes appropriate configs for each state:
+Seven config files ship with the plugin, and the server executes the right one at each stage:
 - `warmup.cfg` - Initial warmup and post-map-change warmup
 - `teampick.cfg` - Team picking state
 - `knife_round.cfg` - Knife round specific settings
+- `match_base.cfg` - Match settings no phase config overrides, exec'd once per map load
 - `match_start.cfg` - Competitive match configuration
 - `staging_overrides.cfg` - Test mode additions (bots, etc.)
 - `production_overrides.cfg` - Production environment settings
 
-All configs are fully customizable to match your server preferences.
+See [Installation](Installation) for where they go.
 
-### Highly Configurable
+### Configuration Options
 Extensive JSON configuration with options for:
 - Match requirements (minimum players, ready requirements)
 - State control (skip map voting, skip team picking, disable captains)
-- Captain selection timing (configurable delay)
-- Timeout and surrender settings
+- Timeout count and duration
 - Discord webhook configuration
 - Player punishment settings
-- Command aliases and permissions
+- Command aliases
 - Map pool management
-- Chat announcement timers (with independent enable/disable toggles)
+- Chat announcement intervals (three independent timers, in seconds — not on/off toggles)
 - Ready status display options (scoreboard/center HTML)
 - Match access control (prevent unpicked players from joining)
-- And much more...
 
-See the [Configuration](Configuration) page for complete details.
+The keys this page leans on most, at their defaults:
+
+```jsonc
+{
+  "MixScrims": {
+    "MinimumReadyPlayers": 10,
+    "DefaultVoteTimeSeconds": 30,
+    "Timeouts": 3,
+    "TimeoutDurationSeconds": 60,
+    "SkipMapVoting": false,
+    "SkipTeamPicking": false,
+    "DisableCaptains": false,
+    "SkipKnifeRoundWhenPickingAndCaptainsDisabled": false,
+    "FaceitLikeDamageControl": true
+  }
+}
+```
+
+Every key is documented in [Configuration](Configuration#main-configuration).
 
 ### Command System & Permissions
 Flexible command management with built-in permission support:
-- **Permission-Based Access** - Restrict admin commands with custom permission flags
+- **Permission-Based Access** - Admin commands are gated behind the `managemix` permission
 - **Command Aliases** - Multiple aliases per command (e.g., `!r`, `!ready` both work)
-- **11 Player Commands** - Ready/unready, voting, RTV, timeouts, surrenders, vote kicks, invites
 - **8 Admin Commands** - Match control, captain assignment, map changes, force ready
-- **Fully Customizable** - Edit command names and aliases in configuration
+- **11 Player Commands** - Ready/unready, voting, RTV, timeouts, surrenders, vote kicks, invites
+- **Configurable Aliases** - `Aliases` is the only part of a command you can edit in
+  `config.jsonc`. The primary command name cannot be changed there, and the `Permission` key is
+  not read at all — each command's permission is fixed in the plugin source. See
+  [Commands](Commands#customizing-commands)
 - Integrates with Swiftly's permission system
 
-Default admin permission: `managemix` for all administrative commands.
+Default admin permission: `managemix` for all administrative commands. Full list in
+[Commands](Commands).
 
 ### Chat Announcement System
 Automated timed reminders keep players informed:
-- **Ready Status Announcements** - Periodic updates on who needs to ready (configurable interval, default: 30s)
-- **Captain Announcements** - Regular reminders during captain selection state (configurable interval, default: 30s)
-- **Command Reminders** - Helpful reminders about available commands like `!timeout`, `!ready`, `!invite` (configurable interval, default: 320s)
-- **Per-State Suppression** - Hide individual reminders during specific match states via `HideCommandRemindersDuringPhases` (e.g., don't nag about `!ready` during a live match). See [Configuration](Configuration#hidecommandremindersduringphases-object).
+- **Ready Status Announcements** - Periodic updates on who needs to ready
+  (configurable interval, default: 30s)
+- **Captain Announcements** - Regular reminders during captain selection state
+  (configurable interval, default: 30s)
+- **Command Reminders** - Helpful reminders about available commands like `!timeout`, `!ready`,
+  `!invite` (configurable interval, default: 320s)
+- **Per-State Suppression** - Hide individual reminders during specific match states via
+  `HideCommandRemindersDuringPhases` (e.g., don't nag about `!ready` during a live match). See
+  [Configuration](Configuration#hidecommandremindersduringphases-object).
 - **Customizable Intervals** - Each announcement type has independent timing controls
 - **Localized Reminders** - Specify which commands to remind about via localization keys
 - Automatically pauses when not relevant to current match state
 
 ### Multi-Language Support
 Built-in localization system:
-- English, Portuguese (Brazilian), and Simplified Chinese included
+- English, Lithuanian, Portuguese (Brazilian) and Simplified Chinese included
 - Easy to add new languages
 - Color code support in messages
-- Consistent terminology across all states
 - All player-facing text is translatable
 
 See [Localization](Localization) for adding new languages.
 
-### Comprehensive Plugin API
-Full integration support for other Swiftly plugins via the `IMixScrims` interface:
+### Plugin API
+Other Swiftly plugins drive and observe a match through the `IMixScrims` shared interface:
+**32 events and 112 methods** (145 callable, counting the inherited `Dispose()`).
 
-**Complete Match Control**
-- Monitor and set match states across all 11 states (Warmup, MapVoting, MapLoading, MapChosen, PickingTeam, KnifeRound, PickingStartingSide, Match, Timeout, Ended, Reset)
-- Control entire match flow programmatically (start warmup, voting, picking, knife round, match)
-- Pause matches with timeout control for both teams
-- Force team surrenders or cancel matches programmatically
-- Change maps dynamically with both official and workshop map support
+**Match control** — read and set the match state, drive every transition, pause with timeouts,
+force a surrender, cancel a match, and change to an official or workshop map.
 
-**Team & Player Management**
-- Set custom team names for CT and T sides
-- Assign specific players as team captains
-- Manage picked player lists during team selection state
-- Control active player rosters during live matches
-- Force all players ready/unready states
-- Kick non-participating or unpicked players
-- Prevent new players from joining during active matches
+**Teams and players** — set team names, assign captains, manage the picked and playing
+rosters, force ready states, kick unpicked players, and hold the punishment queue.
 
-**Advanced Integration Capabilities**
-- Build custom matchmaking systems with automated team assignment
-- Create tournament automation with predefined teams and brackets
-- Implement skill-based team balancing algorithms
-- Control punishment queue for players who abandon matches
-- Handle timeouts and surrenders through external systems
-- Monitor plugin state (Production vs Staging/Test mode)
-
-**93 API methods**, grouped in the [API Reference member index](API-Reference#member-index): state management, flow control, match flow control, match flow drivers, captain setters, snapshot queries, config getters, presentation suppression, localization, team configuration, timeout & surrender, player management, picked rosters, playing rosters, and the punishment queue. Perfect for building custom matchmaking plugins, tournament systems, ELO/ranking integrations, or anti-cheat systems.
-
-The API enables complete external control while maintaining match integrity. Use cases include automated skill-based team creation, integration with Discord bots for match management, custom admin panels, and tournament bracket systems.
-
-See [API Reference](API-Reference) for every member, and [API Integration](API-Integration) for how the surface fits together.
+Match states are listed in [Match Flow](Match-Flow#match-states). See
+[API Reference](API-Reference#member-index) for every member grouped by category,
+[Events](Events) for the event list, and [API Integration](API-Integration) for how the
+surface fits together.
 
 ## State Control Options
 
-MixScrims allows you to customize which states run:
+Map voting, team picking, captains and the knife round can each be turned off.
 
-### Skip Map Voting
-Set `SkipMapVoting: true` to bypass map voting and use:
-- Random map from pool
-- First map in configuration
-- Useful for servers that want to set specific maps
+| Setting | Effect |
+|---------|--------|
+| `SkipMapVoting` | Uses the first configured map, no vote |
+| `SkipTeamPicking` | Assigns teams randomly |
+| `DisableCaptains` | Teams named by side instead of by captain |
+| `AllowVolunteerCaptains` | Players claim a slot with `!volunteer_captain <t/ct>` |
+| `SkipKnifeRoundWhenPickingAndCaptainsDisabled` | Starts the match once teams are assigned |
 
-### Skip Team Picking
-Set `SkipTeamPicking: true` to bypass team picking state and use:
-- Random team assignment
-- Players stay on teams they join
-- Faster match starts
-
-### Disable Captains
-Set `DisableCaptains: true` to remove captain system entirely:
-- No captain selection
-- Works with or without team picking
-- Teams named by side (CT/T) instead of captain names
-
-### Skip Knife Round
-Set `SkipKnifeRoundWhenPickingAndCaptainsDisabled: true` to start the match as soon as teams are assigned:
-- Requires `DisableCaptains` and `SkipTeamPicking` to both be enabled; otherwise the knife round still runs
-- Side selection goes with it, including the whole-team vote captainless servers would otherwise get
-- Starting sides are whatever team assignment produced, and nothing re-decides them
-
-### Allow Volunteer Captains
-Set `AllowVolunteerCaptains: true` to let players volunteer:
-- Players use `!volunteer_captain <t/ct>` to volunteer
-- Volunteers take priority over random selection
-- Must specify which team to captain
+The last one takes effect only when `DisableCaptains` and `SkipTeamPicking` are both true,
+and it gives up starting-side selection with it. Defaults and full descriptions are in
+[Configuration](Configuration#main-configuration); [Match Flow](Match-Flow) covers what each
+state does.
 
 ## Testing Features
 
-### Test Mode
-Enable `TestMode: true` for development and testing:
-- Loads staging config with bots
-- Lower player requirements
-- Detailed logging enabled
-- Quick testing of match flow
-
-### Detailed Logging
-Enable `DetailedLogging: true` for verbose debug output:
-- State transitions logged
-- Player actions tracked
-- Useful for troubleshooting
-- Can be enabled independently of test mode
+`TestMode` loads the staging config with bots and lowers player requirements.
+`DetailedLogging` adds verbose state and action output. The two are independent — see
+[Configuration](Configuration#main-configuration).
 
 ## Match Quality Features
 
@@ -243,24 +279,25 @@ Enable `FaceitLikeDamageControl: true` for:
 - Prevents intentional team damage
 - Mirrors FACEIT competitive environment
 
-It applies in every match state, including the knife round. A consumer plugin that needs same-team damage to land for a phase of its own — settling a knife round where everyone still alive is on one team is the usual case — switches it off and back on through [`SetFaceitLikeDamageControlSuppressed`](API-Reference#damage-control-suppression).
+It applies in every match state, including the knife round. A consumer plugin that needs
+same-team damage to land for a phase of its own — settling a knife round where everyone still
+alive is on one team is the usual case — switches it off and back on through
+[`SetFaceitLikeDamageControlSuppressed`](API-Reference#damage-control-suppression).
 
 ### Overflow Player Management
-Enable `MoveOverflowPlayersToSpec: true` to:
-- Automatically move extra players (beyond 10) to spectator
-- Keeps team balance
-- Prevents overfilled teams
+`MoveOverflowPlayersToSpec` caps each side at `MinimumReadyPlayers / 2` when teams are assigned
+automatically, so extra players land in spectator instead of overfilling a team. On by default —
+see [Configuration](Configuration#main-configuration).
 
 ### Match Access Control
-Enable `PreventNotPickedPlayersFromJoiningOngoingMatch: true` to:
-- Block players who weren't picked from joining active matches
-- Maintains roster integrity during competitive play
-- Prevents disruption from late joiners
-- Only affects players present during team selection
+`PreventNotPickedPlayersFromJoiningOngoingMatch` kicks any player who is not on the picked
+roster when they join a match that has moved past team picking, so the roster stays as picking
+left it. Off by default — see [Configuration](Configuration#main-configuration).
 
 ### Ready Status Display
 Multiple options for showing player ready states:
-- **Scoreboard Display** - Set `ShowReadyStatusInScoreboard: true` to show ready indicators next to player names
+- **Scoreboard Display** - Set `ShowReadyStatusInScoreboard: true` to show ready indicators
+  next to player names
 - **Center HTML Panel** - Set `ShowReadyStatusInCenterHtml: true` for a central ready status widget
 - Both can be enabled simultaneously or disabled entirely
 - Provides visual feedback during warmup state
@@ -268,8 +305,10 @@ Multiple options for showing player ready states:
 ### Ready Requirements
 Configure how matches start:
 - `MinimumReadyPlayers` - Minimum players needed (default: 10)
-- `RequireAllConnectedPlayersToBeReady` - If true, ALL connected players must ready, not just minimum count
-- `AdminCommandsBypassPlayerLimit` - If true, admins can use `!forceready`, `!forceunready`, and `!mix_start` even when fewer than `MinimumReadyPlayers` are connected (default: false)
+- `RequireAllConnectedPlayersToBeReady` - If true, ALL connected players must ready, not just
+  minimum count
+- `AdminCommandsBypassPlayerLimit` - If true, admins can use `!forceready`, `!forceunready`,
+  and `!mix_start` even when fewer than `MinimumReadyPlayers` are connected (default: false)
 - Prevents matches starting with AFK players
 
 ---
@@ -281,22 +320,24 @@ Configure how matches start:
 | Match Management | ✅ Yes | ❌ No | Always Active |
 | Warmup/Ready System | ✅ Yes | ❌ No | Always Active |
 | Map Voting | ✅ Yes | ✅ Yes | Active |
+| Rock the Vote | ✅ Yes | ✅ Yes | Disabled |
 | Captain Selection | ✅ Yes | ✅ Yes | Active |
 | Team Picking | ✅ Yes | ✅ Yes | Active |
 | Knife Round | ✅ Yes | ✅ Yes | Active |
 | Competitive Match | ✅ Yes | ❌ No | Always Active |
 | Team Timeouts | ✅ Yes | ✅ Yes | Active |
-| Surrender Voting | ✅ Yes | ❌ No | Always Active |
-| Discord Integration | ✅ Yes | ✅ Yes | Disabled |
+| Surrender Voting | ❌ No | ❌ No | Always Active |
+| Discord Integration | ✅ Yes | ✅ Yes | Active |
 | Player Punishment | ✅ Yes | ✅ Yes | Disabled |
+| Auto Reset on Leave | ✅ Yes | ✅ Yes | Disabled |
 | Volunteer Captains | ✅ Yes | ✅ Yes | Disabled |
 | Match Access Control | ✅ Yes | ✅ Yes | Disabled |
 | Ready Status Display | ✅ Yes | ✅ Yes | Active |
 | Chat Announcements | ✅ Yes | ✅ Yes | Active |
-| Vote Kick | ✅ Yes | ✅ Yes | Disabled |
-| Command System (23 Cmds) | ✅ Yes | ❌ No | Always Active |
+| Vote Kick | ✅ Yes | ✅ Yes | Active |
+| Command System (19 commands) | ✅ Yes | ❌ No | Always Active |
 | Multi-Language | ✅ Yes | ❌ No | Always Active |
-| Plugin API (97 methods) | ❌ No | ❌ No | Always Active |
+| Plugin API (112 methods, 32 events) | ❌ No | ❌ No | Always Active |
 
 ---
 

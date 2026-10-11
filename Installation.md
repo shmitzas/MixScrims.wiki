@@ -1,55 +1,41 @@
 
-
 This guide walks you through installing MixScrims on your Counter-Strike 2 server.
 
----
+- [Prerequisites](#prerequisites)
+- [Step 1 — Download the plugin](#step-1--download-the-plugin)
+- [Step 2 — Install the plugin files](#step-2--install-the-plugin-files)
+- [Step 3 — Install the server config files](#step-3--install-the-server-config-files)
+- [Step 4 — Start the server](#step-4--start-the-server)
+- [Step 5 — Configure the plugin](#step-5--configure-the-plugin)
+- [Step 6 — Grant admin permissions](#step-6--grant-admin-permissions)
+- [Step 7 — Test the installation](#step-7--test-the-installation)
+- [Discord invites](#discord-invites)
+- [Verification checklist](#verification-checklist)
+- [Next steps](#next-steps)
+- [Updating MixScrims](#updating-mixscrims)
+- [Uninstalling](#uninstalling)
 
 ## Prerequisites
 
-Before installing MixScrims, ensure you have:
+**Required:**
 
-### Required
+- A Counter-Strike 2 dedicated server, Windows or Linux
+- [SwiftlyS2](https://github.com/swiftly-solution/swiftly), installed and loading plugins
+- The .NET 10 runtime, which SwiftlyS2 needs — usually installed alongside it
 
-✅ **Counter-Strike 2 Dedicated Server**
-- Windows or Linux supported
-- Running CS2 dedicated server software
+**Optional:** a Discord webhook, if you want the `!invite` command. Everything else works
+without it.
 
-✅ **SwiftlyS2 Plugin Framework**
-- Latest version of [SwiftlyS2](https://github.com/swiftly-solution/swiftly)
-- Properly installed and working
-- Verify Swiftly is working before proceeding
+## Step 1 — Download the plugin
 
-✅ **.NET 10 Runtime**
-- Required by SwiftlyS2
-- Usually included with Swiftly installation
+Download the latest release ZIP from the
+[Releases page](https://github.com/Shmitzas/MixScrims-SwiftlyS2/releases) and extract it.
 
-### Optional
+To build it yourself instead, see [Building](Building).
 
-📱 **Discord Webhook** (for player invites)
-- Discord server with webhook access
-- Not required for basic functionality
+## Step 2 — Install the plugin files
 
----
-
-## Installation Steps
-
-### Step 1: Download Plugin
-
-**Option A: Download Release (Recommended)**
-
-1. Go to the [Releases page](https://github.com/Shmitzas/MixScrims-SwiftlyS2/releases)
-2. Download the latest release ZIP file
-3. Extract the ZIP file
-
-**Option B: Build from Source**
-
-See the [Building](Building) page for instructions on building from source.
-
----
-
-### Step 2: Install Plugin Files
-
-Extract or copy the plugin files to your Swiftly plugins directory:
+Copy the extracted files so your server looks like this:
 
 ```
 csgo/
@@ -58,32 +44,35 @@ csgo/
         ├── configs/
         │   └── plugins/
         │       └── MixScrims/
-        │           ├── config.jsonc (generated when plugin is loaded)
-        │           └── maps.jsonc (generated when plugin is loaded)
+        │           ├── config.jsonc          (created on first load)
+        │           ├── maps.jsonc            (created on first load)
+        │           └── discord_config.jsonc  (created on first load)
         └── plugins/
             └── MixScrims/
                 ├── MixScrims.dll
                 ├── MixScrims.deps.json
                 └── resources/
                     ├── exports/
-                    │   └── MixScrims.Contract.dll (shared API)
+                    │   └── MixScrims.Contract.dll
                     └── translations/
-                        └── en.jsonc
+                        ├── en.jsonc
+                        ├── lt.jsonc
+                        ├── pt-BR.jsonc
+                        └── zh-CN.jsonc
 ```
 
-**Directory Structure:**
-- Plugin DLL and dependencies in `plugins/MixScrims/`
-- Configuration in `configs/plugins/MixScrims/`
-- Shared API export in `plugins/MixScrims/resources/exports/`
-- Translation files in `plugins/MixScrims/resources/translations/`
+You only copy the `plugins/MixScrims/` side. The three files under `configs/` are written by
+the plugin itself the first time it loads.
 
----
+`MixScrims.Contract.dll` is the shared API other plugins build against. Leave it where it is
+even if you have no such plugin.
 
-### Step 3: Install Server Config Files
+## Step 3 — Install the server config files
 
-MixScrims requires CS2 config files for each match state.
+MixScrims execs a CS2 config file at each stage of a match. All seven ship inside the release
+ZIP, under `MixScrims/cfg/mixscrims/` — the same folder you copied the plugin files from in
+Step 2. Copy them to `csgo/cfg/mixscrims/`:
 
-**Create directory:**
 ```
 csgo/
 └── cfg/
@@ -91,405 +80,257 @@ csgo/
         ├── warmup.cfg
         ├── teampick.cfg
         ├── knife_round.cfg
+        ├── match_base.cfg
         ├── match_start.cfg
         ├── staging_overrides.cfg
         └── production_overrides.cfg
 ```
 
-**Config Files Location in Plugin:**
-- Included in plugin build at `csgo_configs/`
-- Copy these to `csgo/cfg/mixscrims/`
+Without these, the server's settings never change between warmup, the knife round and the live match.
 
----
+## Step 4 — Start the server
 
-### Step 4: First Server Start
+Start CS2 with SwiftlyS2 loaded. On the first start MixScrims writes its three config files,
+loads the translations, and puts the match into warmup.
 
-Start your CS2 server with Swiftly loaded.
+Watch the server console as it starts. SwiftlyS2 prints a line per plugin it loads, so you
+should see MixScrims named there. If a plugin fails to load, the error appears at that same
+point and names the cause.
 
-**What Happens:**
-1. Swiftly loads MixScrims plugin
-2. Plugin generates default `config.jsonc` and `maps.jsonc`
-3. Plugin loads translation files
-4. Match system initializes in warmup state
+## Step 5 — Configure the plugin
 
-**Check Server Console:**
-```
-[MixScrims] Plugin loaded successfully
-[MixScrims] Configuration loaded
-[MixScrims] Match state: Warmup
-```
+Open `csgo/addons/swiftlys2/configs/plugins/MixScrims/`.
 
----
+| File | What you change here |
+|------|----------------------|
+| `config.jsonc` | Match rules, timers, votes, command aliases |
+| `maps.jsonc` | Your map pool |
+| `discord_config.jsonc` | `!invite` webhooks |
 
-### Step 5: Configure Plugin
+There are around 35 settings. The defaults run a normal 5v5 mix, so the three below are the
+only ones most servers must change before a first match — everything else is tuning. See
+[Configuration](Configuration) for the full list, and
+[Configuration — Example config.jsonc](Configuration#example-configjsonc) for every key at its
+default value.
 
-Edit the generated configuration files:
-
-**Config Location:** `csgo/addons/swiftlys2/configs/plugins/MixScrims/`
-- `config.jsonc` — match settings, timers, commands
-- `maps.jsonc` — map pool
-
-**Essential Settings to Configure:**
-
-`config.jsonc`:
 ```jsonc
 {
   "MixScrims": {
-    // Match requirements
+    // How many ready players start a match.
     "MinimumReadyPlayers": 10,
+    // true = every connected player must ready up, not just the first 10.
     "RequireAllConnectedPlayersToBeReady": true,
+    // true = !forceready and !mix_start ignore the number above.
     "AdminCommandsBypassPlayerLimit": false
   }
 }
 ```
 
-`maps.jsonc`:
 ```jsonc
 {
   "MapsConfig": {
     "Maps": [
       { "Name": "Mirage", "Id": "de_mirage" },
-      { "Name": "Dust 2", "Id": "de_dust2" }
-      // Add more maps. Use a workshop item ID as the Id to load a map from the Workshop.
+      { "Name": "Dust 2", "Id": "de_dust2" },
+      // Use a workshop item ID as the Id to load a workshop map.
+      { "Name": "Cache", "Id": "3070596702" }
     ]
   }
 }
 ```
 
-See [Configuration](Configuration) page for complete configuration details.
+Most of `config.jsonc` applies as soon as you save it. Command aliases are the exception — they
+stay as they were until the plugin is reloaded.
+
+## Step 6 — Grant admin permissions
+
+Admin commands need the `managemix` permission.
+
+```
+sw_addperm 76561198012345678 managemix
+```
+
+Check it afterwards:
+
+```
+sw_perms 76561198012345678
+```
+
+Both are SwiftlyS2 commands, run from the server console or RCON. See the
+[Swiftly documentation](https://github.com/swiftly-solution/swiftly) for how it manages
+permissions and groups.
+
+## Step 7 — Test the installation
+
+Quick check — connect to the server and type `!ready` in chat. Your ready status should appear.
+
+Full check, without waiting for ten people:
+
+1. Set `"TestMode": true` in `config.jsonc`. This allows bots and uses the staging overrides.
+2. Restart the server.
+3. Join with a couple of players, or add bots.
+4. Ready up with `!ready`.
+5. Work through a map vote, team picking, the knife round and the match start.
+
+Turn `TestMode` back off before you run a real match.
+
 
 ---
 
-### Step 6: Set Admin Permissions
+## Discord invites
 
-Grant admin permissions for managing matches.
+`!invite` posts a message to one or more Discord webhooks asking for more players. Skip this
+section if you do not want the feature.
 
-**Permission Required:** `managemix`
+### Create a webhook
 
-**Grant Permission (example):**
-```
-# In server console or RCON
-sw_addperm <steamid64> managemix
-```
+1. Discord server settings → **Integrations** → **Webhooks**
+2. **New Webhook**, name it, choose the channel it posts to
+3. **Copy Webhook URL**
 
-**Verify Permission:**
-```
-sw_perms <steamid64>
-```
+### Edit discord_config.jsonc
 
-Refer to [Swiftly documentation](https://github.com/swiftly-solution/swiftly) for detailed permission management.
-
----
-
-### Step 7: Test Installation
-
-**Basic Test:**
-1. Restart server
-2. Connect to server
-3. Type `!ready` in chat
-4. Verify ready status appears
-
-**Full Test (requires 10 players or TestMode):**
-1. Enable TestMode: `"TestMode": true` in config
-2. Restart server
-3. Join with at least 2 players (or use bots)
-4. Ready up with `!ready`
-5. Test map voting
-6. Test team picking
-7. Test match flow
-
----
-
-## Discord Integration Setup
-
-Optional but recommended for community servers.
-
-### Step 1: Create Discord Webhook
-
-1. Open your Discord server settings
-2. Go to **Integrations** → **Webhooks**
-3. Click **New Webhook**
-4. Name it (e.g., "CS2 MixScrims")
-5. Select target channel
-6. Copy webhook URL
-
-### Step 2: Configure Webhook
-
-Edit `config.jsonc`:
+Everything below is one `Invites` entry. Add more entries to post to several channels at once.
 
 ```jsonc
-"EnableDiscordInvites": true,
-"DiscordInviteWebhooks": [
-  {
-    "Message": "<@&ROLE_ID> Need {0} more players! `connect IP:PORT`",
-    "WebhookUrl": "https://discord.com/api/webhooks/123456789/abcdefghijklmnop"
+{
+  "DiscordConfig": {
+    "EnableDiscordInvites": true,
+    "DiscordInviteDelayMinutes": 5,
+    "Invites": [
+      {
+        "WebhookUrl": "https://discord.com/api/webhooks/123456789/abcdefghijklmnop",
+        "Username": "MixScrims Bot",
+        "AvatarUrl": "https://i.imgur.com/SXwCE1e.png",
+        "Content": "<@&987654321> **We need more players!**",
+        "Embed": {
+          "Title": "Players Needed for Mix",
+          "Description": "We're looking for **{0} more player(s)** to start the match!",
+          "Color": "29F24B",
+          "Footer": "Match starts as soon as we have enough players.",
+          "Fields": [
+            {
+              "Name": ":bar_chart: Status",
+              "Value": "**{0}** player(s) needed",
+              "Inline": true
+            },
+            {
+              "Name": ":satellite: Connect",
+              "Value": "`connect 192.168.1.100:27015`",
+              "Inline": true
+            }
+          ]
+        }
+      }
+    ]
   }
-],
-"DiscordInviteDelayMinutes": 5
+}
 ```
 
-**Message Variables:**
-- `{0}` - Number of players needed (auto-populated)
-- `{1}` - Server connect command (auto-populated)
+`Color` is a hex colour with no leading `#`. `Inline` places a field beside its neighbours
+rather than on its own line.
 
-**Example Messages:**
-```jsonc
-// Ping a role
-"Message": "<@&987654321> +{0} players needed ||| `connect 192.168.1.100:27015`"
+### The {0} placeholder
 
-// Multiple roles
-"Message": "<@&111111> <@&222222> Join mix! {0} slots ||| {1}"
+`{0}` becomes the number of players still needed to reach `MinimumReadyPlayers`.
 
-// Simple message
-"Message": "MixScrims starting! Need {0} more players: {1}"
-```
+It is replaced in six places only: `Content`, the embed's `Title`, `Description` and `Footer`,
+and each field's `Name` and `Value`. Everywhere else — `WebhookUrl`, `Username`, `AvatarUrl`,
+`Color`, `Inline` — it is left exactly as typed.
 
-### Step 3: Get Role IDs
+**There is no `{1}`.** Write your server's connect address into the text yourself, as in the
+`:satellite: Connect` field above.
 
-**Enable Developer Mode in Discord:**
-1. User Settings → Advanced → Developer Mode (ON)
+### Mention a role
 
-**Get Role ID:**
-1. Server Settings → Roles
-2. Right-click role → Copy ID
-3. Use in message as `<@&ROLE_ID>`
+Turn on **User Settings → Advanced → Developer Mode**, then **Server Settings → Roles**,
+right-click the role and **Copy ID**. Put it in `Content` as `<@&ROLE_ID>`.
 
-### Step 4: Test Webhook
+### Test it
 
-1. Join server (not full)
-2. Type `!invite` in game
-3. Check Discord channel for message
-4. Verify role ping works
-5. Test cooldown by trying again immediately
+1. Join the server without filling it.
+2. Type `!invite`.
+3. Check the Discord channel, and that the role ping worked.
+4. Type `!invite` again straight away — it should be refused until
+   `DiscordInviteDelayMinutes` has passed.
 
 ---
 
 ## Troubleshooting
 
-### Plugin Not Loading
-
-**Symptoms:** No MixScrims messages, commands don't work
-
-**Solutions:**
-1. Verify Swiftly is properly installed
-2. Check file permissions on plugin files
-3. Review server console for error messages
-4. Ensure .NET 10 runtime is installed
-5. Check plugin is in correct directory: `csgo/addons/swiftlys2/plugins/MixScrims/`
-
-**Check Console:**
-```
-[Swiftly] Loading plugin: MixScrims
-[MixScrims] Plugin loaded successfully
-```
+Something not working? See [Troubleshooting](Troubleshooting).
 
 ---
 
-### Config Not Generating
+## Verification checklist
 
-**Symptoms:** No config.jsonc file created
+Work through this once before your first real match:
 
-**Solutions:**
-1. Ensure plugin loaded successfully (check console)
-2. Check write permissions on plugin directory
-3. Start server fully (not just map change)
-4. Look for error messages in console
-
-**Manual Creation:**
-- Copy template from [Configuration](Configuration) page
-- Save as `config.jsonc` in `csgo/addons/swiftlys2/configs/plugins/MixScrims/`
-
----
-
-### Commands Not Working
-
-**Symptoms:** Chat commands have no effect
-
-**Solutions:**
-1. Verify plugin is loaded
-2. Check command aliases in config
-3. Ensure you're using correct prefix (!)
-4. For admin commands, verify permissions
-5. Check match state (some commands only work in certain states)
-
-**Test Basic Command:**
-```
-!ready
-```
-Should announce ready status.
-
----
-
-### Match Not Starting
-
-**Symptoms:** Players ready but match doesn't advance
-
-**Solutions:**
-1. Check minimum ready player count: `MinimumReadyPlayers`
-2. Verify `RequireAllConnectedPlayersToBeReady` setting
-3. Ensure enough players are connected
-4. Check server console for errors
-5. Use `!forceready` (admin) to bypass ready checks
-
-**Debug:**
-Enable detailed logging:
-```jsonc
-"DetailedLogging": true
-```
-
----
-
-### Config Files Not Executing
-
-**Symptoms:** Server settings don't change during states
-
-**Solutions:**
-1. Verify configs exist in `csgo/cfg/mixscrims/`
-2. Check file permissions (read access required)
-3. Test configs manually: `exec mixscrims/warmup`
-4. Review config file syntax (no errors)
-5. Check server console for exec messages
-
-**Test Config:**
-```
-// In server console
-exec mixscrims/warmup
-```
-
----
-
-### Discord Webhooks Not Working
-
-**Symptoms:** `!invite` command doesn't send Discord messages
-
-**Solutions:**
-1. Verify `EnableDiscordInvites: true`
-2. Check webhook URL is correct (no typos)
-3. Test webhook URL in browser or Postman
-4. Ensure webhook hasn't been deleted in Discord
-5. Check server has internet access
-6. Verify cooldown hasn't been reached
-
-**Test Webhook Manually:**
-```bash
-# Using curl (Linux)
-curl -X POST -H "Content-Type: application/json" \
-  -d '{"content": "Test message"}' \
-  YOUR_WEBHOOK_URL
-```
-
----
-
-### Player Punishment Not Working
-
-**Symptoms:** Players leave but aren't punished
-
-**Solutions:**
-1. Verify `PunishPlayerLeaves: true`
-2. Check `ServerCommand` is valid for your setup
-3. Ensure Sensitivity level is appropriate
-4. Verify grace period hasn't expired
-5. Test punishment command manually
-6. Check server has required ban plugin (e.g., Swiftly ban system)
-
-**Test Command:**
-```
-// In console
-sw_ban 76561198012345678 15 "Test ban"
-```
-
----
-
-## Verification Checklist
-
-After installation, verify everything works:
-
-- [ ] Plugin loads without errors
-- [ ] Configuration file generated
-- [ ] Server configs in correct location
-- [ ] `!ready` command works
-- [ ] Admin permissions granted
-- [ ] Admin commands work (`!mix_reset`)
-- [ ] Discord webhooks send messages (if configured)
-- [ ] Map voting appears
+- [ ] MixScrims is named in the console at startup, with no error after it
+- [ ] `config.jsonc`, `maps.jsonc` and `discord_config.jsonc` exist under `configs/plugins/`
+- [ ] All seven `.cfg` files are in `csgo/cfg/mixscrims/`
+- [ ] `!ready` works in chat
+- [ ] `managemix` is granted, and `!mix_reset` works
+- [ ] The map vote appears
 - [ ] Team picking works
-- [ ] Match starts successfully
+- [ ] The match starts
+- [ ] `!invite` posts to Discord, if you configured it
 
----
+## Next steps
 
-## Next Steps
-
-Once installed, you should:
-
-1. **Review Configuration** - Customize settings in [Configuration](Configuration)
-2. **Learn Commands** - Familiarize yourself with [Commands](Commands)
-3. **Understand Match Flow** - Read [Match Flow](Match-Flow) documentation
-4. **Test with TestMode** - Enable `TestMode: true` for testing
-5. **Configure Map Pool** - Add/remove maps as needed
-6. **Set Up Discord** - Configure webhooks for community engagement
+- Tune the plugin in [Configuration](Configuration)
+- Learn the command set in [Commands](Commands)
+- Understand the states a match moves through in [Match Flow](Match-Flow)
+- Translate the chat messages in [Localization](Localization)
 
 ---
 
 ## Updating MixScrims
 
-To update to a newer version:
+1. **Back up your configs.**
 
-1. **Backup Current Config**
-   ```
-   # Copy config.jsonc to safe location
-   ```
-
-2. **Download New Version**
-   - Get latest release from GitHub
-
-3. **Stop Server**
-   ```
-   # Shut down CS2 server
+   ```bash
+   cp -r csgo/addons/swiftlys2/configs/plugins/MixScrims ~/mixscrims-config-backup
    ```
 
-4. **Replace Plugin Files**
+2. **Download the new release** from the
+   [Releases page](https://github.com/Shmitzas/MixScrims-SwiftlyS2/releases).
+
+3. **Stop the server.** Replacing a loaded DLL while CS2 is running will not work.
+
+4. **Replace the plugin files**, overwriting the old ones.
+
+   ```bash
+   unzip -o MixScrims.zip -d csgo/addons/swiftlys2/plugins/
    ```
-   # Extract new files to plugins/MixScrims/
-   # Overwrite existing DLL and dependencies
-   ```
 
-5. **Merge Configuration**
-   - Compare old config with new default
-   - Add any new settings
-   - Preserve your customizations
+   Leave `configs/plugins/MixScrims/` alone — your settings live there.
 
-6. **Start Server**
-   - Test functionality
-   - Check for errors
+5. **Check the changelog** for breaking changes, then compare your `config.jsonc` against the
+   new defaults and add any new keys you want.
 
-7. **Review Changelog**
-   - Check for breaking changes
-   - Update configs as needed
-
----
+6. **Start the server** and watch the console for errors.
 
 ## Uninstalling
 
-To remove MixScrims:
+1. **Stop the server.**
 
-1. **Stop Server**
+2. **Delete the plugin.**
 
-2. **Remove Plugin Directory**
-   ```
-   # Delete csgo/addons/swiftlys2/plugins/MixScrims/
-   ```
-
-3. **Remove Config Files (optional)**
-   ```
-   # Delete csgo/cfg/mixscrims/
+   ```bash
+   rm -rf csgo/addons/swiftlys2/plugins/MixScrims
    ```
 
-4. **Start Server**
+3. **Delete the configs and server cfgs**, if you are not coming back.
+
+   ```bash
+   rm -rf csgo/addons/swiftlys2/configs/plugins/MixScrims
+   rm -rf csgo/cfg/mixscrims
+   ```
+
+4. **Start the server.**
 
 ---
 
-**Related Pages:**
-- [Configuration](Configuration) - Configure the plugin
-- [Building](Building) - Build from source
-- [Commands](Commands) - Available commands
-- [Features](Features) - Plugin capabilities
+**Related pages:** [Configuration](Configuration) · [Commands](Commands) ·
+[Troubleshooting](Troubleshooting) · [Building](Building) · [Features](Features)

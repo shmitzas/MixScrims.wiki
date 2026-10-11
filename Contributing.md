@@ -1,16 +1,10 @@
-Thank you for your interest in contributing to MixScrims! This guide covers the essentials to get you started.
-
----
-
-## Ways to Contribute
-
-- **Report Bugs** - Help identify issues
-- **Suggest Features** - Propose new functionality
-- **Submit Code** - Fix bugs or add features
-- **Add Translations** - Support new languages
-- **Improve Documentation** - Clarify or expand docs
-
----
+- [Getting Started](#getting-started)
+- [Making Code Changes](#making-code-changes)
+- [Adding Translations](#adding-translations)
+- [Reporting Bugs](#reporting-bugs)
+- [Suggesting Features](#suggesting-features)
+- [Pull Request Tips](#pull-request-tips)
+- [Getting Help](#getting-help)
 
 ## Getting Started
 
@@ -62,28 +56,16 @@ Thank you for your interest in contributing to MixScrims! This guide covers the 
 Follow the existing code patterns you see in the project:
 
 - **Classes and Methods**: `PascalCase`
-- **Private fields**: `_camelCase` 
+- **Private fields**: `_camelCase`
 - **Local variables**: `camelCase`
 - Put opening braces on new lines
-- Add comments for complex logic
-
-**Example:**
-```csharp
-public class MatchManager
-{
-    private readonly ILogger _logger;
-
-    public void StartMatch()
-    {
-        var playerCount = GetPlayerCount();
-        // Logic here
-    }
-}
-```
+- Comment what the code cannot say itself - a constraint that lives in another file, or why
+  a particular value was chosen. Not what the next line already says.
 
 ### Commands File Structure
 
-Each command is its own `.cs` file inside `src/Commands/Admin/` or `src/Commands/Player/`. Every file declares a single `public partial class MixScrims` with one command handler method:
+Each command is its own `.cs` file inside `src/Commands/Admin/` or `src/Commands/Player/`.
+Every file declares a single `public partial class MixScrims` with one command handler method:
 
 ```
 src/Commands/
@@ -100,6 +82,7 @@ src/Commands/
     ├── Ready.cs             # !ready
     ├── Unready.cs           # !unready
     ├── Revote.cs            # !revote
+    ├── Rtv.cs               # !rtv
     ├── Timeout.cs           # !timeout
     ├── Surrender.cs         # !surrender
     ├── Stay.cs              # !stay
@@ -112,41 +95,32 @@ src/Commands/
 When adding a new command:
 1. Create a new `.cs` file in the appropriate subdirectory
 2. Register the handler in `commandHandlers` dict inside `RegisterCommands()` in `src/Main.cs`
-3. Add a config entry to `Config.Commands` with aliases and permissions
+3. Add a config entry to `Config.Commands` with the command's aliases. Do **not** rely on
+   `CommandInfo.Permission` — it is never read; the permission comes from the third argument of
+   the `[Command]` attribute on the handler, e.g.
+   `[Command("mix_start", false, "managemix", HelpText = "…")]`
 
 ### Testing
 
 Before submitting:
 1. Build successfully: `dotnet build -c Release`
 2. Enable `"TestMode": true` in config and test your changes
-3. Make sure you didn't break existing features
+3. Walk the [Testing Guide](Testing-Guide)
+4. Make sure you didn't break existing features
 
 ---
 
 ## Adding Translations
 
-1. **Copy the English file**
-   ```bash
-   cp resources/translations/en.jsonc resources/translations/YOUR_LANG.jsonc
-   ```
-
-2. **Translate the values**
-   - Keep all keys the same
-   - Translate only the text values
-   - Keep placeholders like `{0}`, `{1}` unchanged
-   - Keep color codes like `[red]`, `[green]`
-
-3. **Test in-game**
-   - Change your Steam language
-   - Verify messages display correctly
-
-4. **Submit PR** with your translation file
+Follow [Localization](Localization#creating-a-translation), then open a PR with your
+`resources/translations/[cs2-code].jsonc` file.
 
 ---
 
 ## Reporting Bugs
 
-**Before reporting**, check if the issue already exists in [GitHub Issues](https://github.com/Shmitzas/MixScrims-SwiftlyS2/issues).
+**Before reporting**, check if the issue already exists in
+[GitHub Issues](https://github.com/Shmitzas/MixScrims-SwiftlyS2/issues).
 
 **Include in your report:**
 - What happened vs what you expected
@@ -159,7 +133,8 @@ Before submitting:
 
 ## Suggesting Features
 
-Have an idea? Open a [GitHub Discussion](https://github.com/Shmitzas/MixScrims-SwiftlyS2/discussions) or Issue describing:
+Have an idea? Open a
+[GitHub Discussion](https://github.com/Shmitzas/MixScrims-SwiftlyS2/discussions) or Issue describing:
 - What problem it solves
 - How it would work
 - Who would benefit from it
@@ -191,11 +166,5 @@ Have an idea? Open a [GitHub Discussion](https://github.com/Shmitzas/MixScrims-S
 - Ask in [GitHub Discussions](https://github.com/Shmitzas/MixScrims-SwiftlyS2/discussions)
 
 ---
-
-## Code of Conduct
-
-- Be respectful and constructive
-- Maintainers are volunteers - be patient
-- Help others when you can
 
 Thank you for contributing! 🎉
