@@ -105,7 +105,22 @@ event Action<Team, ulong /* oldCaptainSteamId */>? CaptainRemoved;
 
 Fires whenever a captain slot is filled or vacated. If a captain is replaced, `CaptainRemoved` fires FIRST for the outgoing player, then `CaptainAssigned` fires for the incoming one. No-op assignments (same SteamID on the same team) don't refire either event.
 
+> **Neither fires for a bot captain.** Both are gated on a non-zero SteamID and every bot reads `0`, so a bot filling or vacating a slot is completely silent here. Use the slot-keyed pair below.
+
 **Snapshot pair:** `GetCtCaptain()`, `GetTCaptain()`
+
+### `CaptainAssignedBySlot` / `CaptainRemovedBySlot`
+
+```csharp
+event Action<Team, int /* newCaptainSlot */>? CaptainAssignedBySlot;
+event Action<Team, int /* oldCaptainSlot */>? CaptainRemovedBySlot;
+```
+
+Slot-keyed companions carrying `IPlayer.PlayerID`, which identifies bots and humans alike. Same ordering rule: on a replacement, `CaptainRemovedBySlot` fires before `CaptainAssignedBySlot`. A re-assignment that lands on the same slot refires neither.
+
+These fire for **every** captain change, humans included, so a consumer that needs bot captains should subscribe to this pair **instead of** the SteamID one rather than alongside it — taking both delivers a human captain twice.
+
+**Snapshot pair:** `GetCtCaptainSlot()`, `GetTCaptainSlot()`
 
 ---
 
@@ -118,6 +133,8 @@ event Action<Team /* startingTeam */>? TeamPickingStarted;
 ```
 
 Fires once at the start of the `PickingTeam` phase, after the coin toss picks which captain goes first.
+
+It fires at phase entry, which is **about three seconds before the built-in pick menu opens** — that menu waits for the round the phase restarts into, so captains pick after respawning. A replacement UI opening on this event therefore appears during the restart. Open it from the `round_start` that follows if you want the same timing.
 
 **Snapshot pair:** `GetActivePickingTeam()`
 
@@ -143,9 +160,11 @@ Fires whenever a player is added to a picked-team roster. `pickIndex` is the 1-b
 event Action<IReadOnlyList<string> /* mapDisplayNames */, int /* deadlineSeconds */>? MapVotingStarted;
 ```
 
-Fires once when the map voting phase opens. `mapDisplayNames` are in menu order; `deadlineSeconds` mirrors `DefaultVoteTimeSeconds`.
+Fires once when a map vote opens, in either mode. `mapDisplayNames` are in menu order; `deadlineSeconds` mirrors `DefaultVoteTimeSeconds`, or the length passed to [`StartDeferredMapVote()`](API-Reference#startdeferredmapvote).
 
 **Snapshot pair:** `GetVoteableMapDisplayNames()`, `GetMapVoteSecondsRemaining()`
+
+> **A deferred vote raises this without any `MatchStateChanged`**, because it takes no state. A consumer that only opens its vote UI on entering `MatchState.MapVoting` will miss it entirely — key the UI off this event, and off [`IsDeferredMapVoteRunning()`](API-Reference#map-voting) when hydrating mid-vote.
 
 ### `MapVoteCast`
 
@@ -166,6 +185,8 @@ event Action<string /* winningMapDisplayName */, int /* winningVoteCount */>? Ma
 Fires once when the map vote closes. `winningVoteCount` is 0 when the winner was picked at random due to zero votes.
 
 > **This fires only when a vote actually picks a map.** Every other way out of the phase — auto-reset on leave, `!mix_reset`, an admin `!map`, no maps configured — raises nothing, so a consumer that tears its vote UI down only here strands it for the rest of the map. Tear down on `MatchStateChanged` leaving `MatchState.MapVoting` as well. The winning path changes state to `MapChosen` *before* it raises this event, so defer that teardown briefly or it will kill the results display.
+
+> **For a [deferred vote](API-Reference#startdeferredmapvote) this is the only signal**, and it is raised with the state untouched — no `MapChosen`, no map load. It fires at the deadline, or **inline** from [`EndDeferredMapVote()`](API-Reference#enddeferredmapvote) when the vote is closed early, so a handler that parks the winner has already run by the time that call returns. It is raised exactly once either way.
 
 ---
 

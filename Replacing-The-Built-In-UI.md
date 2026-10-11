@@ -115,7 +115,7 @@ public override void Unload()
 
 ### Hydrate on attach
 
-You can attach mid-match, so `HydrateFromSnapshots` re-runs every renderer against [snapshot queries](API-Reference#snapshot-queries) rather than waiting for the next event: ready HUD when `ShowsReadyHud(state)`; in `MapVoting`, re-read `GetVoteableMapDisplayNames()` then repaint the tally and open a vote menu per human; in `PickingTeam` / `PickingStartingSide`, open the matching menu from the snapshot; and a timeout HUD whenever `GetActiveTimeoutTeam()` is non-null.
+You can attach mid-match, so `HydrateFromSnapshots` re-runs every renderer against [snapshot queries](API-Reference#snapshot-queries) rather than waiting for the next event: ready HUD when `ShowsReadyHud(state)`; in `MapVoting` — **or whenever [`IsDeferredMapVoteRunning()`](API-Reference#map-voting) is true, which a state check alone will miss** — re-read `GetVoteableMapDisplayNames()` then repaint the tally and open a vote menu per human; in `PickingTeam` / `PickingStartingSide`, open the matching menu from the snapshot; and a timeout HUD whenever `GetActiveTimeoutTeam()` is non-null.
 
 **Bail out on an empty server.** There is nothing to paint, and a HUD registered before anyone connects is invisible to everyone who arrives later — the join path re-runs this.
 
@@ -275,7 +275,7 @@ private void OpenMapVoteMenu(ulong steamId)
 }
 ```
 
-- `mapDisplayName` must be the exact `DisplayName` from `maps.jsonc`. Matching is case-insensitive, but a map that is not **currently up for vote** is rejected even though it exists in the file (`DisallowVotePreviousMaps`).
+- `mapDisplayName` must be the exact `Name` from `maps.jsonc`. Matching is case-insensitive, but a map that is not **currently up for vote** is rejected even though it exists in the file (`DisallowVotePreviousMaps`).
 - Sort the tally by votes descending with **menu order breaking ties**, or equally-voted rows shuffle between refreshes.
 - Sharing an anchor with the vote menu? Reveal *then* close on `MapVoteCast` — a `MenuClosed` handler re-evaluates visibility on the next tick.
 - **`!revote` needs its own handler.** It is a silent no-op unless you answer `MapVoteMenuRequested`, and it is the one open path that can arrive with no preceding `MapVotingStarted` (you attached mid-vote) — re-read the votable maps rather than no-opping on an empty cache.
@@ -283,6 +283,8 @@ private void OpenMapVoteMenu(ulong steamId)
 ### Team picking — slot-keyed only
 
 **Bots are SteamID `0`**, so `GetUnpickedPlayers()` filters them out while MixScrims' own picker lists them. In a `TestMode` lobby the pool is mostly bots, so a SteamID-keyed menu renders **empty**, never opens, and stalls the phase.
+
+`TeamPickingStarted` fires at phase entry, roughly three seconds before the built-in menu would open — that menu waits for the round the phase restarts into. Open yours from the following `round_start` to match, or from the event to appear sooner.
 
 Same builder shape as the map vote, with four differences:
 

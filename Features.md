@@ -238,9 +238,11 @@ Enable `DetailedLogging: true` for verbose debug output:
 
 ### FACEIT-Style Damage Control
 Enable `FaceitLikeDamageControl: true` for:
-- Friendly fire damage reflection
+- Same-team bullet, knife and shock damage zeroed
 - Prevents intentional team damage
 - Mirrors FACEIT competitive environment
+
+It applies in every match state, including the knife round. A consumer plugin that needs same-team damage to land for a phase of its own — settling a knife round where everyone still alive is on one team is the usual case — switches it off and back on through [`SetFaceitLikeDamageControlSuppressed`](API-Reference#damage-control-suppression).
 
 ### Overflow Player Management
 Enable `MoveOverflowPlayersToSpec: true` to:

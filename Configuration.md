@@ -10,7 +10,7 @@ Config file location: `csgo/addons/swiftlys2/plugins/MixScrims/config.jsonc`
 | `MinimumReadyPlayers` | `int` | `10` | Minimum number of players required to be ready before a match can start |
 | `RequireAllConnectedPlayersToBeReady` | `bool` | `true` | If true, all connected players must be ready. If false, only minimum required |
 | `AdminCommandsBypassPlayerLimit` | `bool` | `false` | If true, admin commands (`!forceready`, `!forceunready`, `!mix_start`) bypass the `MinimumReadyPlayers` check |
-| `FaceitLikeDamageControl` | `bool` | `true` | Reflects friendly fire damage back to the attacker (FACEIT-style) |
+| `FaceitLikeDamageControl` | `bool` | `true` | Zeroes same-team bullet, knife and shock damage (FACEIT-style). A consumer plugin can switch it off for a phase of its own through [`SetFaceitLikeDamageControlSuppressed`](API-Reference#damage-control-suppression) |
 | `MoveOverflowPlayersToSpec` | `bool` | `true` | Automatically moves extra players (beyond 10) to spectator |
 | `DisallowVotePreviousMaps` | `int` | `2` | Number of recently played maps to exclude from voting |
 | `DefaultVoteTimeSeconds` | `int` | `30` | Duration of the map voting state in seconds |
@@ -50,9 +50,10 @@ The map pool is configured in a separate file under the `MapsConfig` section.
 {
   "MapsConfig": {
     "Maps": [
-      { "MapName": "de_mirage", "DisplayName": "Mirage", "WorkshopId": "", "CanBeVoted": true },
-      { "MapName": "de_dust2", "DisplayName": "Dust2", "WorkshopId": "", "CanBeVoted": true },
-      { "MapName": "de_cache", "DisplayName": "Cache", "WorkshopId": "3070596702", "CanBeVoted": true }
+      { "Name": "Mirage", "Id": "de_mirage" },
+      { "Name": "Dust 2", "Id": "de_dust2" },
+      { "Name": "Cache", "Id": "3070596702" },
+      { "Name": "Train", "Id": "de_train", "CanBeVoted": false }
     ]
   }
 }
@@ -64,19 +65,22 @@ Each entry in the `Maps` array uses the following properties:
 
 | Variable | Type | Default | Description |
 |----------|------|---------|-------------|
-| `MapName` | `string` | `""` | Technical CS2 map name (e.g., `de_mirage`) |
-| `DisplayName` | `string` | `""` | Friendly name displayed to players in menus (e.g. `Mirage`) |
-| `WorkshopId` | `string` | `""` | Workshop item ID. Leave empty for an official map |
-| `CanBeVoted` | `bool` | `true` | Whether this map appears in the voting menu |
+| `Name` | `string` | `""` | Friendly name displayed to players in menus (e.g. `Mirage`) |
+| `Id` | `string` | *(none)* | The map's identifier: an official CS2 map name (`de_mirage`) or a workshop item ID (`3070596702`). Omit it to use `Name` as the identifier |
+| `CanBeVoted` | `bool` | `true` | Whether this map appears in the voting menu. Omit it to allow voting |
 
-**`WorkshopId` is what makes an entry a workshop map** — there is no second flag to keep in step with it. Write it bare (`"3070596702"`) or prefixed (`"ws:3070596702"`); both resolve to the same item. An entry with an empty `WorkshopId` loads by `MapName`, and so does one whose `WorkshopId` is not a usable ID.
+**`Id` decides how the map loads.** A value that is all digits is a workshop item and loads with `host_workshop_map`; anything else is an official map name and loads with `changelevel`. A workshop ID may be written bare (`"3070596702"`) or prefixed (`"ws:3070596702"`) — both resolve to the same item.
 
-> An older `IsWorkshopMap` property no longer exists. A `maps.jsonc` that still carries it keeps working — the key is ignored — so you can leave it in place or delete it. Deleting it is tidier, and worth doing if any entry ever had `IsWorkshopMap: false` alongside a real `WorkshopId`: that map used to load as an official one and now loads from the Workshop, which is the behaviour the ID always implied.
+Omitting `Id` falls back to `Name`, so `{ "Name": "de_nuke" }` is a complete entry for an official map. An entry with neither is unusable: it is logged as an error at startup and dropped from both the vote menu and the map pool.
+
+`Name` is the string players see and the string a map vote is cast against, so give each entry a distinct one.
 
 ### Default Map Pool
 
 The default configuration includes the following maps:
 - Mirage, Dust2, Inferno, Anubis, Overpass, Ancient, Ancient Night, Nuke, Vertigo
+
+> A `maps.jsonc` written against the older `MapName` / `DisplayName` / `WorkshopId` properties does not convert itself. Those keys are ignored, leaving every entry blank, so the file has to be rewritten by hand into the shape above. MixScrims logs an error at startup naming the file and the expected shape when it finds such entries.
 
 **Config file location:** `csgo/addons/swiftlys2/plugins/MixScrims/discord_config.jsonc`
 

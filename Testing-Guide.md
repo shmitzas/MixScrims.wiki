@@ -139,7 +139,15 @@ A structured reference for verifying correct plugin behaviour across every match
 - [ ] Play two matches ending on `de_mirage` and `de_dust2` (with `DisallowVotePreviousMaps: 2`).
 - [ ] Third vote: menu does **not** include `de_mirage` or `de_dust2`.
 - [ ] Fourth vote: `de_mirage` reappears (oldest entry rolls off the history list).
+- [ ] Play a match on a **workshop** map → it is kept out of later votes too. History records the configured entry rather than the engine's internal map name.
 - [ ] With `DisallowVotePreviousMaps: 0` → all maps always available; `playedMaps` cleared to prevent out-of-range errors.
+
+### 4e — Current map excluded
+
+- [ ] Open a vote during warmup, before any match has run on this map → the menu does **not** list the map currently loaded.
+- [ ] Repeat on a **workshop** map, with its `Id` written either bare (`"3070596702"`) or prefixed (`"ws:3070596702"`) → excluded in both cases. The engine names a workshop map by an internal name, so the match is made on the workshop ID instead.
+- [ ] Repeat on a stock map (`de_dust2`) → still excluded, matched by name.
+- [ ] With a single-entry `maps.jsonc` → that one map is still offered; the vote does not collapse to `Reset`.
 
 ---
 
@@ -169,7 +177,10 @@ A structured reference for verifying correct plugin behaviour across every match
 - [ ] Game pauses.
 - [ ] Players are moved to spectator or their designated team side (`MovePlayersToDesignatedTeamsPrePick`).
 - [ ] Team names updated to captain names (e.g., `team_Alice`, `team_Bob`).
-- [ ] One captain receives the pick menu first (random CT or T to start).
+- [ ] The round restarts and players respawn on their sides **before** any menu appears — no pick menu on a round that is still ending.
+- [ ] One captain receives the pick menu first, about three seconds in (random CT or T to start).
+- [ ] The match stays paused for the whole draft.
+- [ ] A bot-captained lobby (`TestMode`) completes the draft on its own and reaches the knife round; no menu is left open.
 
 ### 6b — Picking flow
 
@@ -203,6 +214,7 @@ A structured reference for verifying correct plugin behaviour across every match
 - [ ] `knife_round.cfg` executes (knife only, no C4).
 - [ ] `playingCtPlayers` and `playingTPlayers` populated from `pickedCtPlayers` / `pickedTPlayers`.
 - [ ] Pre-match announcement timers stopped.
+- [ ] Entered straight from Warmup by an API consumer (skipping PickingTeam) → the ready-count centre HUD and the ready-status chat lines stop too.
 - [ ] Scoreboard "ready" clan-tags removed (if `ShowReadyStatusInScoreboard: true`).
 - [ ] Any open pick menus for captains are closed.
 - [ ] If `KickPlayersNotInMatch: true` → spectating non-participants are kicked.
@@ -650,13 +662,14 @@ A structured reference for verifying correct plugin behaviour across every match
 - [ ] `!maps` does **not** list it. `!maplist_all` **does** list it.
 - [ ] Admin `!map de_excluded_map` can still change to it.
 
-### 19b — Workshop map (`WorkshopId` set)
+### 19b — Workshop map (numeric `Id`)
 
-- [ ] Map appears in vote menu with its `DisplayName`.
-- [ ] On selection, `nextlevel <WorkshopId>` then `host_workshop_map <WorkshopId>` are executed (check console).
-- [ ] Same entry written as `"ws:<WorkshopId>"` loads the identical map.
-- [ ] An official map instead executes `nextlevel <MapName>` then `changelevel <MapName>`.
-- [ ] A `maps.jsonc` still carrying `IsWorkshopMap` loads without error and both map kinds still change correctly.
+- [ ] Map appears in vote menu with its `Name`.
+- [ ] On selection, `nextlevel <Id>` then `host_workshop_map <Id>` are executed (check console).
+- [ ] Same entry written as `"ws:<Id>"` loads the identical map.
+- [ ] An official map instead executes `nextlevel <Id>` then `changelevel <Id>`.
+- [ ] An entry omitting `Id` loads by its `Name`, and one omitting `CanBeVoted` is votable.
+- [ ] A `maps.jsonc` still written as `MapName` / `DisplayName` / `WorkshopId` logs an error at startup naming the file and the expected shape.
 
 ### 19c — All maps excluded from vote
 

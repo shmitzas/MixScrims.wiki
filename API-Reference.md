@@ -11,7 +11,7 @@ This page describes the surface. For why it is shaped this way see [API Integrat
 | Key | `"MixScrims.API"` |
 | Interface | `MixScrims.Contract.IMixScrims` |
 | Contract assembly | `csgo/addons/swiftlys2/plugins/MixScrims/resources/exports/MixScrims.Contract.dll` |
-| Members | 30 events, 95 methods |
+| Members | 32 events, 101 methods |
 
 `IMixScrims` implements `IDisposable`. MixScrims owns the instance and disposes it; a consumer releases its reference and nothing more.
 
@@ -27,11 +27,10 @@ Most members resolve a player through a CS2 native — the SteamID or slot you p
 |---|---|
 | Everything not listed below | **Required** |
 | `GetMapVoteTallies()` · `GetVoteableMapDisplayNames()` · `GetConfiguredMapPool()` · `GetMapVoteSecondsRemaining()` | Not required — they read no native state; the first three snapshot before returning |
-| `SetBuiltInMenusSuppressed()` · `SetBuiltInCenterHtmlSuppressed()` · `AreBuiltInMenusSuppressed()` · `IsBuiltInCenterHtmlSuppressed()` | Not required — plain managed fields. These must not be marshalled: a deferred *enable* leaves a tick in which a built-in menu can still open, and a deferred *disable* in `Unload` may be dropped by the scheduler |
+| `SetBuiltInMenusSuppressed()` · `SetBuiltInCenterHtmlSuppressed()` · `AreBuiltInMenusSuppressed()` · `IsBuiltInCenterHtmlSuppressed()` · `SetFaceitLikeDamageControlSuppressed()` · `IsFaceitLikeDamageControlSuppressed()` | Not required — plain managed fields. These must not be marshalled: a deferred *enable* leaves a tick in which a built-in menu can still open, and a deferred *disable* in `Unload` may be dropped by the scheduler |
 | `SetPhaseProgressionHeld()` · `IsPhaseProgressionHeld()` · `SetNextPickingTeam()` · `GetNextPickingTeam()` | Not required — a plain managed field, with the same don't-marshal rule: a deferred write loses the race against the decision it is meant to change, a phase already advanced or a coin toss already rolled |
-| The six [match flow drivers](#match-flow-drivers) | Not required — guards run inline, the handler is deferred to the next game tick |
 
-**`VolunteerAsCaptain`, `SetCtCaptain(ulong)` and `SetTCaptain(ulong)` are not drivers in this sense — they run synchronously and require the game thread.**
+**Every member that takes a SteamID requires the game thread**, including the [match flow drivers](#match-flow-drivers). Each resolves the player on the calling thread before any of its own deferral happens, and resolving reads native state.
 
 **Never carry an `IPlayer` across a marshal hop, or store one in a field.** It is dependable only on the tick you obtained it. Capture `IPlayer.PlayerID` — the slot, which addresses bots and humans alike and is what MixScrims compares rosters on — and re-resolve on the game thread. See [Controlling Match Flow](Controlling-Match-Flow#carry-primitives-never-an-iplayer).
 
@@ -77,8 +76,10 @@ Events are raised on the game thread as a synchronous side-effect of the mutatio
 | `MatchStateChanged` | `(MatchState oldState, MatchState newState)` | The match state transitions between two distinct values. Not raised for no-op transitions |
 | `PluginStateChanged` | `(PluginState oldState, PluginState newState)` | Plugin mode changes between Production and Staging |
 | `PlayerReadyChanged` | `(ulong steamId, bool isReady)` | A player readies or unreadies during Warmup / MapChosen. Bots never raise it |
-| `CaptainAssigned` | `(Team team, ulong newCaptainSteamId)` | A captain slot is filled |
-| `CaptainRemoved` | `(Team team, ulong oldCaptainSteamId)` | A captain slot is vacated. On replacement this is raised before `CaptainAssigned` |
+| `CaptainAssigned` | `(Team team, ulong newCaptainSteamId)` | A captain slot is filled. **Never raised for a bot**, which reads SteamID `0` |
+| `CaptainRemoved` | `(Team team, ulong oldCaptainSteamId)` | A captain slot is vacated. On replacement this is raised before `CaptainAssigned`. **Never raised for a bot** |
+| `CaptainAssignedBySlot` | `(Team team, int newCaptainSlot)` | Slot-keyed `CaptainAssigned`, raised for bot and human captains alike |
+| `CaptainRemovedBySlot` | `(Team team, int oldCaptainSlot)` | Slot-keyed `CaptainRemoved`, raised before `CaptainAssignedBySlot` on a replacement |
 | `TeamPickingStarted` | `(Team startingTeam)` | The PickingTeam phase opens, after the coin toss |
 | `PlayerPickedForTeam` | `(Team team, ulong pickedSteamId, int pickIndex)` | A player joins a picked roster. `pickIndex` is 1-based across the phase; captains' self-picks are 1 and 2. `pickedSteamId` is `0` for a bot |
 | `MapVotingStarted` | `(IReadOnlyList<string> mapDisplayNames, int deadlineSeconds)` | Map voting opens. Names are in menu order; the deadline mirrors `DefaultVoteTimeSeconds` |
@@ -151,8 +152,10 @@ Every event has a matching read here. All return zero / empty values outside the
 
 | Member | Returns |
 |--------|---------|
-| `ulong? GetCtCaptain()` | CT captain, or null |
-| `ulong? GetTCaptain()` | T captain, or null |
+| `ulong? GetCtCaptain()` | CT captain, or null. **`0` when a bot holds the slot**, which is indistinguishable from unset — use `GetCtCaptainSlot()` |
+| `ulong? GetTCaptain()` | T captain, or null. Same bot caveat |
+| `int? GetCtCaptainSlot()` | CT captain's slot (`IPlayer.PlayerID`), or null. The only read that identifies a bot captain |
+| `int? GetTCaptainSlot()` | T captain's slot, or null |
 | `ulong? GetStartingSidePicker()` | The captain entitled to pick the starting side, or null when captains are disabled, the picker is a bot, or the phase is inactive |
 | `string GetCtTeamName()` | Current CT display name, or the CS2 default |
 | `string GetTTeamName()` | Current T display name, or the CS2 default |
@@ -163,13 +166,15 @@ Every event has a matching read here. All return zero / empty values outside the
 |--------|---------|
 | `(int Ct, int T) GetMatchScore()` | Live scores from `Core.Game.MatchData.CTScoreTotal` / `TerroristScoreTotal`. `(0, 0)` when game rules are unavailable |
 
+The round limit this score runs to is **not** exposed here — it comes from `mixscrims/match_start.cfg`, which ships `mp_maxrounds 24`. To act a set number of rounds before the match ends, see [Act before the match ends](Controlling-Match-Flow#act-before-the-match-ends).
+
 ### Map voting
 
 | Member | Returns |
 |--------|---------|
 | `IReadOnlyDictionary<string, int> GetMapVoteTallies()` | Map display name → vote count. **Not cleared when the vote ends** — the last vote's tallies stay readable until the next vote opens or the match resets, which is what lets a consumer read a result it chose not to act on |
-| `IReadOnlyList<string> GetVoteableMapDisplayNames()` | The maps currently up for vote, in menu order. Empty outside MapVoting. This is the live vote, not the full map pool — for that use [`GetConfiguredMapPool()`](#getconfiguredmappool) |
-| `int GetMapVoteSecondsRemaining()` | Seconds left on the deadline. `0` outside MapVoting or after expiry |
+| `IReadOnlyList<string> GetVoteableMapDisplayNames()` | The maps currently up for vote, in menu order. Empty when no vote is open. Populated for a [deferred vote](#startdeferredmapvote) too. This is the live vote, not the full map pool — for that use [`GetConfiguredMapPool()`](#getconfiguredmappool) |
+| `int GetMapVoteSecondsRemaining()` | Seconds left on the deadline. `0` when no vote is open or after expiry. Populated for a [deferred vote](#startdeferredmapvote) too |
 | `string? GetPlayerMapVote(ulong steamId)` | The map that player currently backs, or null |
 
 ### Picking phase
@@ -177,6 +182,7 @@ Every event has a matching read here. All return zero / empty values outside the
 | Member | Returns |
 |--------|---------|
 | `Team? GetActivePickingTeam()` | Whose turn it is to pick, or null outside PickingTeam |
+| `bool IsTeamPickingFinalized()` | Whether the picked rosters have been promoted to the playing ones for this match. The one signal that a held ladder has ended, and the only one that works in a lobby holding bots. False again from the next PickingTeam phase |
 | `IReadOnlyList<ulong> GetUnpickedPlayers()` | Still-unpicked SteamIDs. **Excludes bots** (SteamID `0`) |
 | `IReadOnlyList<int> GetUnpickedPlayerSlots()` | Still-unpicked player slots (`IPlayer.PlayerID`), **bots included** |
 | `int GetCurrentPickIndex()` | 1-based pick counter; captains' self-picks are 1 and 2. `0` outside the phase |
@@ -245,12 +251,11 @@ A missing key comes back from the SwiftlyS2 localizer as the lookup prefixed wit
 namespace MixScrims.Contract;
 
 public sealed record MapPoolEntry(
-    string MapName,
-    string DisplayName,
-    string WorkshopId,
+    string Name,
+    string Id,
     bool CanBeVoted)
 {
-    public bool IsWorkshop { get; }   // derived from WorkshopId
+    public bool IsWorkshop { get; }   // derived from Id
 }
 ```
 
@@ -258,16 +263,15 @@ public sealed record MapPoolEntry(
 
 `maps.jsonc` reloads on change and this member re-reads it per call, so call it when you need the pool rather than caching it at load.
 
-Every entry round-trips into [`ChangeMap()`](#changemap): `MapName` and `DisplayName` both resolve as its `mapName`, and `WorkshopId` as its `workshopId`. Branch on `IsWorkshop` to pick which one to pass — it is derived from `WorkshopId`, so the two can never disagree:
+Every entry round-trips into [`ChangeMap()`](#changemap), and `Id` alone is enough for either kind of map — there is no branch to write:
 
 ```csharp
-if (entry.IsWorkshop) mix.ChangeMap(workshopId: entry.WorkshopId);
-else                  mix.ChangeMap(entry.MapName);
+mix.ChangeMap(entry.Id);
 ```
 
-`WorkshopId` is empty for an official map, and `ChangeMap()` rejects an empty argument — which is the whole reason for the branch. When it is set it is the bare item ID, with any `ws:` prefix in `maps.jsonc` already stripped, so it is ready to pass on as-is. Two entries sharing a string across `MapName` and `DisplayName` resolve to whichever comes first in the file.
+`Id` is never empty: it is the bare workshop item ID with any `ws:` prefix in `maps.jsonc` already stripped, or an official map name, falling back to the entry's `Name` when the config omits it. `Name` is also accepted by `ChangeMap()`, and falls back to `Id` when the config leaves it blank, so neither field is ever empty here. `IsWorkshop` is derived from `Id` and tells you which engine command the change will use, should you want to show it.
 
-The only values omitted from the result are entries that carry no usable identifier at all — no `MapName`, no `DisplayName` and no workshop ID — which `ChangeMap()` could never resolve either.
+Two entries sharing a string across `Name` and `Id` resolve to whichever comes first in the file. The only values omitted from the result are entries that carry neither — which `ChangeMap()` could never resolve either.
 
 ---
 
@@ -291,7 +295,7 @@ Six of them defer: `CastMapVote`, `CastTimeoutVote`, `CastSurrenderVote`, `CastV
 void CastMapVote(ulong steamId, string mapDisplayName);
 ```
 
-Casts or changes a map vote. `mapDisplayName` is the `DisplayName` from `maps.jsonc` — the same strings `GetVoteableMapDisplayNames()` and `MapVotingStarted` carry. Matching is case-insensitive.
+Casts or changes a map vote. `mapDisplayName` is the `Name` from `maps.jsonc` — the same strings `GetVoteableMapDisplayNames()` and `MapVotingStarted` carry. Matching is case-insensitive.
 
 | Guard | No-op when |
 |-------|-----------|
@@ -446,7 +450,7 @@ The rosters a completed pick ladder seals — picked players promoted to playing
 | Still runs while held | Consequence |
 |---|---|
 | `!rtv` passing its threshold | Opens map voting and changes the map from `Warmup`, exactly as it does unheld |
-| Map voting, however it was opened | At the deadline MixScrims picks the winner and **loads the map**. There is no park-the-result mode — see [`StartMapVoting()`](#startmapvoting) |
+| Map voting, however it was opened | At the deadline MixScrims picks the winner and **loads the map** — unless it was opened with [`StartDeferredMapVote()`](#startdeferredmapvote), which parks the result for you instead |
 | Every member you call yourself | `StartTeamPicking()`, `StartMatch()`, `ChangeMap()` and the rest are consumer-driven by definition and ignore the flag |
 
 **While held you own every transition, and leaving the flag set strands the match.** Clear it in `Unload`.
@@ -527,6 +531,18 @@ Three menus are opened by a player command, so suppression re-routes them rather
 
 ---
 
+## Damage control suppression
+
+| | Config (`config.jsonc`) | Runtime members |
+|---|---|---|
+| Same-team damage | `FaceitLikeDamageControl` | `void SetFaceitLikeDamageControlSuppressed(bool)` · `bool IsFaceitLikeDamageControlSuppressed()` |
+
+Unlike the two presentation switches, this one has no config *suppress* key to seed from: `FaceitLikeDamageControl` is an **enable** flag, so the runtime switch is layered on top of it. The `TakeDamage` hook zeroes same-team bullet, knife and shock damage only when the config is enabled **and** suppression is off. The runtime flag starts `false` and stays wherever a consumer last put it until MixScrims unloads.
+
+A driver that opens `mp_friendlyfire` for a phase of its own — settling a knife round where everyone still alive is on one team is the usual case — needs this, or the hook zeroes the damage a layer above the cvar. Capture `IsFaceitLikeDamageControlSuppressed()` before setting it and write that value back afterwards rather than a blind `false`, so a second consumer is not stomped.
+
+---
+
 ## Match state and plugin state
 
 | Member | Behaviour |
@@ -542,11 +558,14 @@ Three menus are opened by a player command, so suppression re-routes them rather
 |--------|-----------|
 | `void StartWarmup()` | Sets `Warmup`, unpauses and execs `warmup.cfg` |
 | `void StartMapVoting()` | Opens map voting over the configured map pool, from **any** state. At the deadline MixScrims loads the winning map |
+| `bool StartDeferredMapVote(int voteSeconds)` | Opens the same vote **without taking the match state**, so it can run during live play. At the deadline MixScrims announces the winner and raises `MapVotingEnded` but changes no state and loads no map |
+| `bool EndDeferredMapVote()` | Closes a running deferred vote immediately and announces the winner once |
+| `bool IsDeferredMapVoteRunning()` | Whether a deferred vote is accepting ballots |
 | `void StartTeamPicking()` | Enters team selection. The first pick goes to a random team unless [`SetNextPickingTeam()`](#setnextpickingteam--getnextpickingteam) overrode it |
 | `void StartKnifeRound()` | Runs a knife round. Out of team picking it also seals the pick rosters; from any other state it leaves them untouched |
 | `void StartMatch()` | Starts the competitive match with live rounds and scoring |
 | `void CancelMatch()` | Cancels the current match and resets match state. **Applied on the next game tick**, not inline |
-| `void ChangeMap(string mapName = "", string workshopId = "")` | Changes map. Pass `mapName` for an official map or `workshopId` for a workshop map. Both must name an entry in `maps.jsonc` |
+| `void ChangeMap(string mapName = "", string workshopId = "")` | Changes map. Pass `mapName` for an official map or a workshop map alike; `workshopId` is there for when you hold only the item ID. Both must name an entry in `maps.jsonc` |
 
 ### `StartKnifeRound()`
 
@@ -570,15 +589,37 @@ Calling `SetMatchState(MatchState.KnifeRound)` instead gives you the state and n
 
 Moving the state off `MapVoting` afterwards does stop the load — the deadline callback checks the state and returns — but it abandons the phase rather than parking it. `MapVotingEnded` never fires, the tallies and the voteable map list are never cleared, and the menu has no auto-close, so the vote never ends. Opening it mid-match also announces a state change in chat and puts a menu on every player during a live round.
 
-**So this member is for changing the map, not for collecting a result you mean to act on later.** For that, run your own menu and call [`ChangeMap()`](#changemap) at the moment you want the map to change.
+**So this member is for changing the map.** To collect a result you mean to act on later, use [`StartDeferredMapVote()`](#startdeferredmapvote).
+
+### `StartDeferredMapVote()`
+
+Opens the same vote as [`StartMapVoting()`](#startmapvoting) — same ballot from the same pool, same menu, same per-vote chat tally, same winner announcement — but **without taking the match state**, so it can run during a live round. At the deadline MixScrims announces the winner and raises [`MapVotingEnded`](Events#mapvotingended), then stops: no state change, no map load. You keep the result and act on it when you choose, typically with [`ChangeMap()`](#changemap).
+
+`voteSeconds` sets the vote length; anything not positive uses `DefaultVoteTimeSeconds`. The vote menu is built `SetPlayerFrozen(false)`, so it neither freezes a player nor traps them in it.
+
+It returns **false** and opens nothing when no maps are available, when a `MapVoting` phase already owns the state, or when another deferred vote is already running. Check it — a latched "vote opened" flag that ignores the return will wait forever for a result that is never coming.
+
+It does **not** announce a phase change in chat, because no phase changed. Announce the vote yourself if players need telling why a menu appeared.
+
+The ballot is the usual one, so the running map and the last `DisallowVotePreviousMaps` played maps are already excluded — you do not need to filter them yourself.
+
+### `EndDeferredMapVote()`
+
+Closes a running deferred vote immediately: it announces the winner and raises [`MapVotingEnded`](Events#mapvotingended) **inline**, so a handler that parks the result has already run by the time this returns. Returns false when no deferred vote was running.
+
+**The stranded deadline cannot fire a second announcement.** MixScrims bumps an internal vote epoch on every open and every close, and the deadline callback compares the epoch it captured — so a vote closed early simply leaves a callback that recognises itself as stale.
+
+This is what makes "N seconds, or until some event, whichever is shorter" expressible.
 
 ### `ChangeMap()`
 
-Both arguments are looked up in `maps.jsonc`. `mapName` matches either `MapName` or `DisplayName`, case-insensitively. `workshopId` matches on the item ID itself, so a bare `3070596702` and a prefixed `ws:3070596702` find the same entry whichever form the config uses. A map the server can load but the config does not list is **not** changeable through this member — it logs an Error and returns. So does calling it with both arguments empty.
+Both arguments are looked up in `maps.jsonc`. `mapName` matches either `Name` or `Id`, case-insensitively, so one value loads an official map and a workshop map alike and `workshopId` is only needed if you have the item ID on its own. `workshopId` matches on the item ID itself, so a bare `3070596702` and a prefixed `ws:3070596702` find the same entry whichever form the config uses. A map the server can load but the config does not list is **not** changeable through this member — it logs an Error and returns. So does calling it with both arguments empty.
 
-**The pool it resolves against is [`GetConfiguredMapPool()`](#getconfiguredmappool).** Every `MapName` and `DisplayName` that member returns is accepted here, so a consumer running its own map menu can hand a chosen entry straight back, including one marked `CanBeVoted: false`. [`GetVoteableMapDisplayNames()`](#map-voting) and `MapVotingStarted` carry the *live vote* instead, which is empty outside one.
+**The pool it resolves against is [`GetConfiguredMapPool()`](#getconfiguredmappool).** Every `Name` and `Id` that member returns is accepted here, so a consumer running its own map menu can hand a chosen entry straight back, including one marked `CanBeVoted: false`. [`GetVoteableMapDisplayNames()`](#map-voting) and `MapVotingStarted` carry the *live vote* instead, which is empty outside one.
 
 It also refuses while the state is `MapLoading` or `MapChosen`, logging a Warning: stacking map commands across plugins is a known CS2 transition crash.
+
+**The switch is not immediate.** The call enters `MapLoading` and announces the change in chat inline, then issues the map command about five seconds later. Anything you schedule in between still runs on the old map, and the refusal above means a second `ChangeMap()` inside that window is dropped.
 
 **After a match, reset before changing map: `CancelMatch()` then `ChangeMap(...)`.** Only the reset clears the playing rosters, captains and ready list, so `ChangeMap()` on its own carries the finished match's rosters onto the new map. `CancelMatch()` applies on the next tick while `ChangeMap()` runs inline, so a snapshot query between the two still reads the finished match.
 
@@ -592,13 +633,17 @@ The state is safe either way — a map change out of `Ended` comes up in `Warmup
 | `void SetTerroristsTeamName(string name)` | Sets the T display name |
 | `void SetCtCaptain(ulong steamId)` | Admin-force CT captain. Bypasses every `VolunteerAsCaptain` guard and overwrites an existing captain. Runs synchronously |
 | `void SetTCaptain(ulong steamId)` | Admin-force T captain, same semantics |
+| `void SetCtCaptainBySlot(int slot)` | Slot-keyed `SetCtCaptain`, so bots can captain |
+| `void SetTCaptainBySlot(int slot)` | Slot-keyed `SetTCaptain` |
 
 ### What the captain setters change
 
-Neither setter moves the player onto the team, and neither sets the team display name — the pick phase does that from the captains' names when it opens. What they do beyond raising `CaptainRemoved` / `CaptainAssigned`:
+Neither setter moves the player onto the team, and neither sets the team display name — the pick phase does that from the captains' names when it opens. What they do beyond raising `CaptainRemoved` / `CaptainAssigned` (and `CaptainRemovedBySlot` / `CaptainAssignedBySlot`):
 
 - **They put the captain on a roster, and which roster depends on the state at the time.** In `PickingTeam` or `MapChosen` the captain is appended to the **picked** roster for their side; in `KnifeRound`, to the **playing** roster. From any other state — `Warmup` included — neither list is touched, and `StartTeamPicking()` adds the captain to the picked roster itself when the phase opens. The outgoing captain is removed from the same list under the same rule.
 - **An unresolvable SteamID is not an error you see.** A SteamID that matches no connected player logs an Error and returns, leaving the slot as it was. A player who resolves but is no longer valid is replaced by a **randomly drawn captain**, so the slot fills with someone you did not choose. Confirm through `CaptainAssigned`, as with every other driver.
+- **The `BySlot` pair refuses instead of drawing.** A negative slot, a lookup that throws, or a slot holding no valid player logs an Error and returns, so the slot you named is the only one that can ever fill. Confirm through `CaptainAssignedBySlot`.
+- **Bots need the `BySlot` pair.** Every bot reads SteamID `0`, so `SetCtCaptain(0)` resolves to whichever bot enumerates first, and the SteamID events stay silent for the result.
 - They set the captain's clan tag and announce the captain in chat.
 
 ## Timeout and surrender control
@@ -640,14 +685,18 @@ These lists are the draft's working set, and **sealing the pick phase empties th
 
 | Member | Behaviour |
 |--------|-----------|
-| `List<ulong> GetPlayingCtPlayers()` | SteamIDs on the active CT roster |
-| `List<ulong> GetPlayingTPlayers()` | SteamIDs on the active T roster |
+| `List<ulong> GetPlayingCtPlayers()` | SteamIDs on the active CT roster. **Excludes bots** (SteamID `0`) |
+| `List<ulong> GetPlayingTPlayers()` | SteamIDs on the active T roster. **Excludes bots** |
+| `IReadOnlyList<int> GetPlayingCtPlayerSlots()` | Slots (`IPlayer.PlayerID`) on the active CT roster, **bots included** |
+| `IReadOnlyList<int> GetPlayingTPlayerSlots()` | Slots on the active T roster, **bots included** |
 | `void AddPlayerToPlayingCtPlayers(ulong steamId)` | Appends to the active CT roster list |
 | `void AddPlayerToPlayingTPlayers(ulong steamId)` | Appends to the active T roster list |
 | `void RemovePlayerFromPlayingCtPlayers(ulong steamId)` | Removes from the active CT roster list |
 | `void RemovePlayerFromPlayingTPlayers(ulong steamId)` | Removes from the active T roster list |
 
 Roster list manipulation only, with the same limits as the picked rosters above.
+
+**Count with the slot pair, move with the SteamID pair.** The slot getters are the only reads that see a bot, so a balance check built on the SteamID getters reports a split that is not there in any lobby holding one. The mutators have no slot-keyed form, so only a human can actually be moved between rosters.
 
 This is the pair an external matchmaker seeds before calling `StartMatch()` — which is what actually moves players onto their sides, and moves everyone else to Spectator. See [Controlling Match Flow](Controlling-Match-Flow#seed-a-roster-and-start-a-match-directly). Each add resolves the SteamID against the live player list, logs an Error and drops the player if that fails, and performs no duplicate check.
 
@@ -667,22 +716,22 @@ The queue holds players who disconnected during a match and are awaiting the con
 
 | Group | Members |
 |----------|------------------|
-| **Lifecycle events** (27) | `MatchStateChanged`, `PluginStateChanged`, `PlayerReadyChanged`, `CaptainAssigned`, `CaptainRemoved`, `TeamPickingStarted`, `PlayerPickedForTeam`, `MapVotingStarted`, `MapVoteCast`, `MapVotingEnded`, `KnifeRoundStarted`, `KnifeRoundWon`, `PickingStartingSideStarted`, `StartingSideChosen`, `TimeoutStarted`, `TimeoutTick`, `TimeoutEnded`, `TimeoutVoteStarted`, `TimeoutVoteCast`, `TimeoutVoteResult`, `SurrenderVoteStarted`, `SurrenderVoteCast`, `SurrenderVoteResult`, `VoteKickStarted`, `VoteKickCast`, `VoteKickResult`, `MatchEnded` |
+| **Lifecycle events** (29) | `MatchStateChanged`, `PluginStateChanged`, `PlayerReadyChanged`, `CaptainAssigned`, `CaptainRemoved`, `CaptainAssignedBySlot`, `CaptainRemovedBySlot`, `TeamPickingStarted`, `PlayerPickedForTeam`, `MapVotingStarted`, `MapVoteCast`, `MapVotingEnded`, `KnifeRoundStarted`, `KnifeRoundWon`, `PickingStartingSideStarted`, `StartingSideChosen`, `TimeoutStarted`, `TimeoutTick`, `TimeoutEnded`, `TimeoutVoteStarted`, `TimeoutVoteCast`, `TimeoutVoteResult`, `SurrenderVoteStarted`, `SurrenderVoteCast`, `SurrenderVoteResult`, `VoteKickStarted`, `VoteKickCast`, `VoteKickResult`, `MatchEnded` |
 | **Menu request events** (3) | `CaptainMenuRequested`, `VolunteerCaptainMenuRequested`, `MapVoteMenuRequested` |
-| **Deferred match flow drivers** (6, across 7 methods) | `CastMapVote()`, `CastTimeoutVote()`, `CastSurrenderVote()`, `CastVoteKickVote()`, `PickPlayerForTeam()`, `PickPlayerForTeamBySlot()`, `ChooseStartingSide()` |
-| **Synchronous captain setters** (3) | `VolunteerAsCaptain()`, `SetCtCaptain()`, `SetTCaptain()` |
-| **Snapshot queries** (31) | `GetReadyPlayers()`, `GetEffectiveReadyCount()`, `IsPlayerReady()`, `GetMinimumReadyPlayers()`, `GetPlayersRequiredToStart()`, `GetRequireAllConnectedPlayersToBeReady()`, `GetCtCaptain()`, `GetTCaptain()`, `GetStartingSidePicker()`, `GetCtTeamName()`, `GetTTeamName()`, `GetMatchScore()`, `GetMapVoteTallies()`, `GetVoteableMapDisplayNames()`, `GetMapVoteSecondsRemaining()`, `GetPlayerMapVote()`, `GetActivePickingTeam()`, `GetUnpickedPlayers()`, `GetUnpickedPlayerSlots()`, `GetCurrentPickIndex()`, `GetNextPickingTeam()`, `GetActiveTimeoutRemainingSeconds()`, `GetActiveTimeoutTeam()`, `GetRemainingTimeoutsCt()`, `GetRemainingTimeoutsT()`, `GetVoteKickTargetCt()`, `GetVoteKickTargetT()`, `GetVoteKickTallyCt()`, `GetVoteKickTallyT()`, `GetActiveSurrenderVoteTeam()`, `GetSurrenderVoteTally()` |
+| **Match flow drivers** (6, across 7 methods) | `CastMapVote()`, `CastTimeoutVote()`, `CastSurrenderVote()`, `CastVoteKickVote()`, `PickPlayerForTeam()`, `PickPlayerForTeamBySlot()`, `ChooseStartingSide()` |
+| **Captain setters** (5) | `VolunteerAsCaptain()`, `SetCtCaptain()`, `SetTCaptain()`, `SetCtCaptainBySlot()`, `SetTCaptainBySlot()` |
+| **Snapshot queries** (35) | `GetReadyPlayers()`, `GetEffectiveReadyCount()`, `IsPlayerReady()`, `GetMinimumReadyPlayers()`, `GetPlayersRequiredToStart()`, `GetRequireAllConnectedPlayersToBeReady()`, `GetCtCaptain()`, `GetTCaptain()`, `GetCtCaptainSlot()`, `GetTCaptainSlot()`, `GetStartingSidePicker()`, `GetCtTeamName()`, `GetTTeamName()`, `GetMatchScore()`, `GetMapVoteTallies()`, `GetVoteableMapDisplayNames()`, `GetMapVoteSecondsRemaining()`, `GetPlayerMapVote()`, `IsDeferredMapVoteRunning()`, `GetActivePickingTeam()`, `IsTeamPickingFinalized()`, `GetUnpickedPlayers()`, `GetUnpickedPlayerSlots()`, `GetCurrentPickIndex()`, `GetNextPickingTeam()`, `GetActiveTimeoutRemainingSeconds()`, `GetActiveTimeoutTeam()`, `GetRemainingTimeoutsCt()`, `GetRemainingTimeoutsT()`, `GetVoteKickTargetCt()`, `GetVoteKickTargetT()`, `GetVoteKickTallyCt()`, `GetVoteKickTallyT()`, `GetActiveSurrenderVoteTeam()`, `GetSurrenderVoteTally()` |
 | **Localization** (1) | `GetLocalizedString()` |
-| **Suppression** (4) | `SetBuiltInMenusSuppressed()`, `SetBuiltInCenterHtmlSuppressed()`, `AreBuiltInMenusSuppressed()`, `IsBuiltInCenterHtmlSuppressed()` |
+| **Suppression** (6) | `SetBuiltInMenusSuppressed()`, `SetBuiltInCenterHtmlSuppressed()`, `AreBuiltInMenusSuppressed()`, `IsBuiltInCenterHtmlSuppressed()`, `SetFaceitLikeDamageControlSuppressed()`, `IsFaceitLikeDamageControlSuppressed()` |
 | **Flow control** (4) | `SetPhaseProgressionHeld()`, `IsPhaseProgressionHeld()`, `SetNextPickingTeam()`, `GetNextPickingTeam()` |
 | **Config getters** (8) | `GetCaptainsEnabled()`, `GetSkipTeamPickingEnabled()`, `GetSkipMapVotingEnabled()`, `GetAllowVolunteerCaptainsEnabled()`, `GetTimeoutDurationSeconds()`, `GetTotalTimeoutsPerTeam()`, `GetDefaultVoteTimeSeconds()`, `GetConfiguredMapPool()` |
 | **State management** (4) | `GetCurrentMatchState()`, `SetMatchState()`, `GetCurrentPluginState()`, `SetPluginState()` |
-| **Match flow control** (7) | `StartWarmup()`, `StartMapVoting()`, `StartTeamPicking()`, `StartKnifeRound()`, `StartMatch()`, `CancelMatch()`, `ChangeMap()` |
+| **Match flow control** (9) | `StartWarmup()`, `StartMapVoting()`, `StartDeferredMapVote()`, `EndDeferredMapVote()`, `StartTeamPicking()`, `StartKnifeRound()`, `StartMatch()`, `CancelMatch()`, `ChangeMap()` |
 | **Team configuration** (2) | `SetCounterTerroristsTeamName()`, `SetTerroristsTeamName()` |
 | **Timeout & surrender** (5) | `StartTimeoutCt()`, `StartTimeoutT()`, `StopTimeout()`, `SurrenderCt()`, `SurrenderT()` |
 | **Player management** (5) | `ForceAllPlayersToReady()`, `ForceAllPlayersToUnready()`, `KickNotPlayingPlayers()`, `KickNotPickedPlayers()`, `PreventNewPlayersJoining()` |
 | **Picked rosters** (6) | `GetPickedCtPlayers()`, `GetPickedTPlayers()`, `AddPlayerToPickedCtPlayers()`, `AddPlayerToPickedTPlayers()`, `RemovePlayerFromPickedCtPlayers()`, `RemovePlayerFromPickedTPlayers()` |
-| **Playing rosters** (6) | `GetPlayingCtPlayers()`, `GetPlayingTPlayers()`, `AddPlayerToPlayingCtPlayers()`, `AddPlayerToPlayingTPlayers()`, `RemovePlayerFromPlayingCtPlayers()`, `RemovePlayerFromPlayingTPlayers()` |
+| **Playing rosters** (8) | `GetPlayingCtPlayers()`, `GetPlayingTPlayers()`, `GetPlayingCtPlayerSlots()`, `GetPlayingTPlayerSlots()`, `AddPlayerToPlayingCtPlayers()`, `AddPlayerToPlayingTPlayers()`, `RemovePlayerFromPlayingCtPlayers()`, `RemovePlayerFromPlayingTPlayers()` |
 | **Punishment queue** (3) | `GetPlayersWaitingForPunishment()`, `AddPlayerToWaitingForPunishmentList()`, `RemovePlayerFromWaitingForPunishmentList()` |
 
 ---

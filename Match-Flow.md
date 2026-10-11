@@ -86,6 +86,7 @@ Democratic map selection where players vote for their preferred map.
 **Available Maps:**
 - Only maps with `CanBeVoted: true` are included
 - Recently played maps excluded (configurable count)
+- The map currently being played is excluded, unless it is the only one left in the pool
 - Both official and workshop maps supported
 
 **Player Actions:**
@@ -187,6 +188,9 @@ Captains alternate picking players for their teams.
 
 **What Happens:**
 - All non-captain players moved to spectator
+- The round restarts onto the picked sides and everyone respawns
+- The first captain is prompted from the `round_start` that restart produces, about three seconds in, so nobody picks over a round that is still ending
+- The match stays paused for the whole draft
 - Random captain picks first
 - Captains alternate: CT → T → CT → T...
 - Pick menu shows available players

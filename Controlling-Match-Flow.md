@@ -40,16 +40,19 @@ A driver is a guarded pass-through to the same internal handler the built-in men
 | Choose the starting side | `ChooseStartingSide(steamId, stay)` | `StartingSideChosen` |
 | Volunteer as captain | `VolunteerAsCaptain(steamId, team)` | `CaptainAssigned` |
 | Force a captain (admin) | `SetCtCaptain()` / `SetTCaptain()` | `CaptainAssigned` |
+| Force a captain by slot | `SetCtCaptainBySlot()` / `SetTCaptainBySlot()` | `CaptainAssignedBySlot` |
 
 Per-driver guards and rejection reasons: [API Reference — Match flow drivers](API-Reference#match-flow-drivers). Three properties hold across all of them:
 
 - **No return value, no exception.** A driver whose preconditions fail is a silent no-op to you and a Warning in the server log. Confirm through the event, never through the call.
-- **SteamID64 everywhere, `0` always rejected — and bots share SteamID `0`**, which is why picking has a slot-keyed overload. `GetUnpickedPlayers()` filters bots out; `GetUnpickedPlayerSlots()` keeps them. Build pick input from slots, or a `TestMode` lobby has nothing pickable and the phase stalls.
+- **SteamID64 everywhere, `0` always rejected — and bots share SteamID `0`**, which is why picking and the captain setters both have slot-keyed overloads. `GetUnpickedPlayers()` filters bots out; `GetUnpickedPlayerSlots()` keeps them. Build pick input from slots, or a `TestMode` lobby has nothing pickable and the phase stalls. The same applies to captains: `GetCtCaptain()` answers `0` for a bot, and the SteamID captain events never fire for one — use `GetCtCaptainSlot()` / `GetTCaptainSlot()` and the `BySlot` events.
 - **Suppression is orthogonal.** Drivers work whether or not MixScrims' built-in UI is on. [Suppressing it](Replacing-The-Built-In-UI#step-1--suppression) only makes your drivers the *sole* input path.
 
 ### Captains: two different doors
 
 `VolunteerAsCaptain` runs the full `!volunteer_captain` eligibility chain — captains enabled, volunteering enabled, Warmup / MapLoading / MapChosen, slot free, not already a captain — and messages the player in chat on rejection. `SetCtCaptain` / `SetTCaptain` are admin-force setters that bypass every one of those checks and overwrite an existing captain. Pick the one whose authority model matches your caller.
+
+`SetCtCaptainBySlot` / `SetTCaptainBySlot` are the same admin-force door keyed on `IPlayer.PlayerID`. Use them when a bot may hold the slot, and when you need the call to **refuse** rather than substitute: an unresolvable slot logs an Error and leaves the slot as it was, where the SteamID pair replaces a resolved-but-invalid player with a random draw.
 
 ### Starting side: one driver, two modes
 
@@ -135,23 +138,41 @@ While the state is `KnifeRound`, MixScrims is also doing things to your round th
 | Captains cannot change team | Set captains *after* any team moves you need, or the move is rejected |
 | Player money is zeroed at round start — for the **playing** rosters | Staged from `Warmup` those lists are empty, so nothing is zeroed. Your knife cfg owns it |
 | Team-join validation runs against the playing rosters | Same: empty lists mean no validation to inherit |
+| `FaceitLikeDamageControl` zeroes same-team damage | Opening `mp_friendlyfire` to whittle does nothing until you also call `SetFaceitLikeDamageControlSuppressed(true)` — see [Damage control suppression](API-Reference#damage-control-suppression). Capture the old value and write it back when the round ends |
 
-### 3. The pick ladder — watch the pool, not the phase
+### 3. The pick ladder — watch for the seal, not for the picks
 
-Held, a completed ladder seals the rosters and stops. **Nothing is raised and the state stays `PickingTeam`**, so there is no completion event. The ladder ends when the two picked rosters together reach `MinimumReadyPlayers`, which you can count:
+Held, a completed ladder seals the rosters and stops. **Nothing is raised and the state stays `PickingTeam`**, so there is no completion event — and the ladder has **two exits**, only one of which involves a pick at all:
+
+| Exit | Trigger | What you see |
+|---|---|---|
+| Threshold | The two picked rosters together reach `MinimumReadyPlayers` | A final `PlayerPickedForTeam` |
+| Pool exhausted | A captain's turn opens with nobody left to pick | **Nothing** — no pick, no event |
+
+The second strands anything that counts picks towards a threshold: the count never arrives. Both exits seal the rosters, though, so watch for that instead.
 
 ```csharp
-mix.PlayerPickedForTeam += (_, _, _) =>
+mix.MatchStateChanged += (_, current) =>
 {
-    var picked = mix.GetPickedCtPlayers().Count + mix.GetPickedTPlayers().Count;
-    if (picked < mix.GetMinimumReadyPlayers()) return;
-    Core.Scheduler.NextTick(() => mix.StartMatch());   // or StartKnifeRound()
+    if (current == MatchState.PickingTeam) Core.Scheduler.NextTick(PollSeal);
 };
+
+void PollSeal()
+{
+    if (mix.GetCurrentMatchState() != MatchState.PickingTeam) return;   // phase left; stop
+    if (!mix.IsTeamPickingFinalized()) { Core.Scheduler.NextTick(PollSeal); return; }
+
+    mix.StartMatch();   // or StartKnifeRound()
+}
 ```
 
-Two orderings to respect. The seal runs on the **tick after** the final pick, so read the playing rosters a tick later than the event — and the seal **empties the picked rosters**, so the counts above are only readable from inside the handler. Sealing also fills any captain slot still empty, with a player of its choosing.
+[`IsTeamPickingFinalized()`](API-Reference#isteampickingfinalized) is the latch the seal sets, so it answers both exits and a lobby holding bots alike. Poll it for the whole phase rather than arming off an event: the pool-exhausted exit raises nothing, and a human ladder has no time bound worth guessing at. Leaving `PickingTeam` is what ends the wait.
 
-Because the ladder's end condition is a sum across both teams, it cannot notice a lopsided split. If your flow can produce one — a captain replaced mid-draft, a roster you seeded — reconcile the two rosters yourself before starting the match.
+**`GetActivePickingTeam()` is a turn indicator, not a ladder-end signal.** It is set before `TeamPickingStarted` fires and re-set by every prompt, and it does go null on both exits — but the seal is a tick behind it, so acting on the null is acting early.
+
+**Do not call `StartMatch()` before the seal.** `StartMatch()` does not perform it — it applies rosters that are already sealed. Run early it finds the playing rosters holding nothing but the two captains, moves them, and spectates everyone else: a 1v1. `StartKnifeRound()` is safe at any point because it seals on the way through, and the seal is latched, so the queued one behind it is a no-op.
+
+Sealing also fills any captain slot still empty, with a player of its choosing. And the threshold exit is a sum across both teams, so it cannot notice a lopsided split: if your flow can produce one — a captain replaced mid-draft, a roster you seeded — reconcile the two rosters yourself before starting the match. Measure that with [`GetPlayingCtPlayerSlots()` / `GetPlayingTPlayerSlots()`](API-Reference#roster-management), which count bots; the SteamID-keyed getters do not, so in a lobby holding bots they will report a split that is not there.
 
 ### 4. The post-match reset — the map change is yours
 
@@ -165,9 +186,9 @@ mix.MatchEnded += (winner, ct, t) => Core.Scheduler.NextTick(() =>
 });
 ```
 
-That lands in `Warmup` — the state is rewritten on load, because `Ended` is a dead end where RTV and `!ready` are both inert. Leaving the hold set across the map change is fine and keeps the next cycle yours; **clearing it in `Unload` is not optional**, or the server is stranded with no one driving it.
+That lands in `Warmup`, though not by being restored on load. `CancelMatch()` defers its reset by a tick, so `ChangeMap()` goes first and sets `MapLoading`; the reset then lands a tick later and overwrites that with `Warmup`. By the time the map actually loads, the restore step sees a state that is no longer `MapLoading` and bails without rewriting anything. `Warmup` is what you want either way — `Ended` is a dead end where RTV and `!ready` are both inert. Leaving the hold set across the map change is fine and keeps the next cycle yours; **clearing it in `Unload` is not optional**, or the server is stranded with no one driving it.
 
-`nextMap` must name a `maps.jsonc` entry, by either `MapName` or `DisplayName`. If you pick it with a vote of your own, read the pool from [`GetConfiguredMapPool()`](API-Reference#getconfiguredmappool), which returns it during a match and whose entries feed straight back into `ChangeMap()`; [`GetVoteableMapDisplayNames()`](API-Reference#map-voting) is the live vote and is empty outside one. Run your own menu for that vote rather than `StartMapVoting()`, which loads the winning map at its own deadline.
+`nextMap` must name a `maps.jsonc` entry, by either `Name` or `Id`. If you pick it with a vote of your own, read the pool from [`GetConfiguredMapPool()`](API-Reference#getconfiguredmappool), which returns it during a match and whose entries feed straight back into `ChangeMap()`; [`GetVoteableMapDisplayNames()`](API-Reference#map-voting) is the live vote and is empty when none is open. To run that vote **without** building a menu of your own, use [`StartDeferredMapVote()`](API-Reference#startdeferredmapvote) — it runs MixScrims' vote during live play and parks the winner for you. Plain `StartMapVoting()` loads the winning map at its own deadline.
 
 ### Captains leave, and MixScrims replaces them
 
@@ -176,11 +197,26 @@ Captain succession is **not** part of phase progression and runs while held. Wha
 | State | On captain disconnect |
 |---|---|
 | `PickingTeam` | Clears the slot and **restarts the whole draft**. `currentPickIndex` rewinds to 0, both captains re-raise `PlayerPickedForTeam`, and `TeamPickingStarted` fires again — set [`SetNextPickingTeam()`](API-Reference#setnextpickingteam--getnextpickingteam) again if the pick order was yours |
-| `KnifeRound` · `MapChosen` · `Timeout` | **Promotes the first player on that side's playing roster** to captain, with no input from you |
+| `KnifeRound` · `MapChosen` · `Timeout` | **Promotes the first player on that side's playing roster** to captain, with no input from you. When that roster is empty it falls through to a random draw **scoped to that side's live players**, widening to the whole server only if that side is empty too — and preferring a human either way, widening past the side to find one. That fallback is the normal case for a knife round staged out of `Warmup`, where the only names on the playing rosters are the captains you set yourself |
 | `PickingStartingSide` | Commits "stay" on the leaver's behalf and moves the match on |
 | `Warmup` | Nothing. The slot keeps a reference to the departed player, and the getter reports `null` from then on |
 
-All four raise `CaptainRemoved`, and the two that choose a replacement raise `CaptainAssigned` after it. If your plugin decides who captains, subscribe to both and re-assert your own choice — the replacement has already been made by the time you see it.
+All four raise `CaptainRemoved`, and the two that choose a replacement raise `CaptainAssigned` after it. If your plugin decides who captains, subscribe to both and re-assert your own choice — the replacement has already been made by the time you see it. **Subscribe to the `BySlot` pair instead if a bot can hold a captain slot**, because the SteamID pair stays silent for one and the succession above will happily promote a bot off the playing roster.
+
+---
+
+## Act before the match ends
+
+A consumer that wants to do something *while the match is still running* — open its own next-map vote a few rounds out, warn a Discord channel, arm a post-match job — has `GetMatchScore()` for the live score and `MatchEnded` for the finish, and **nothing between them**. MixScrims raises no per-round event, so hook one of CS2's own round events and compare the score yourself.
+
+The threshold you are comparing against is operator configuration, not API surface. `mp_maxrounds` is set in `mixscrims/match_start.cfg`, exec'd at [`StartMatch()`](API-Reference#match-flow-control), and `match_base.cfg` sets `mp_match_can_clinch 1` — so a team wins on taking more than half the rounds. Derive the clinch from the live cvar: `maxRounds / 2 + 1`.
+
+**Read it at the moment you evaluate the threshold, not when the match starts.** `warmup.cfg` and `teampick.cfg` both set `mp_maxrounds 30`, and `match_start.cfg` is exec'd on a short delay *after* the state becomes `Match` — so a consumer that reads it on the `Match` transition gets `30`, derives a clinch of 16, and waits for a score that never arrives.
+
+Two things will catch a trigger built on this:
+
+- **Overtime moves the threshold.** `match_base.cfg` also ships `mp_overtime_enable 1` with `mp_overtime_maxrounds 6`, so a 12–12 regulation does not end at 13 — it runs overtime halves and the clinch moves out with each one. A trigger that fires once in regulation stays fired unless you re-arm it, and one that re-arms on every threshold crossing will fire again in every overtime.
+- **A surrender skips it entirely.** `SurrenderCt()` / `SurrenderT()` and a passing surrender vote end the match from any score, so `MatchEnded` can arrive with your trigger never having run. Anything you were going to prepare mid-match needs a fallback at the end of it.
 
 ---
 
@@ -196,7 +232,9 @@ if (!Core.IsGameThread) { Core.Scheduler.NextTick(DoTheWork); return; }
 
 **The two menu APIs answer this question differently.** A built-in SwiftlyS2 menu click (`Core.MenusAPI`) is dispatched through `Task.Run` and reaches your handler **off** the game thread. A CustomHUD menu click runs **inline on** the game thread. Check which your provider is rather than assuming.
 
-Six drivers marshal internally and are safe to call from any thread: `CastMapVote`, `CastTimeoutVote`, `CastSurrenderVote`, `CastVoteKickVote`, `PickPlayerForTeam(BySlot)` and `ChooseStartingSide`. `VolunteerAsCaptain`, `SetCtCaptain(ulong)` and `SetTCaptain(ulong)` do **not** — they run synchronously, so the rule above applies to them in full. So does every snapshot query except `GetMapVoteTallies()`, `GetVoteableMapDisplayNames()` and `GetMapVoteSecondsRemaining()`, which read no native state and snapshot before returning.
+**No driver marshals for you.** Every member that takes a SteamID — `CastMapVote`, `CastTimeoutVote`, `CastSurrenderVote`, `CastVoteKickVote`, `PickPlayerForTeam(BySlot)`, `ChooseStartingSide`, `VolunteerAsCaptain`, `SetCtCaptain`, `SetTCaptain`, `SetCt/TCaptainBySlot` — resolves that player on **your** thread before anything else happens, and resolving touches native state. Call them on the game thread. The same applies to every snapshot query except `GetMapVoteTallies()`, `GetVoteableMapDisplayNames()`, `GetMapVoteSecondsRemaining()` and `GetConfiguredMapPool()`, which read no native state and snapshot before returning.
+
+The only members safe to call from any thread are the flag setters — `SetPhaseProgressionHeld`, `SetNextPickingTeam`, `SetBuiltInMenusSuppressed`, `SetBuiltInCenterHtmlSuppressed`, `SetFaceitLikeDamageControlSuppressed` — and those must **not** be marshalled, because a deferred write loses the race it exists to win.
 
 Events are raised on the game thread, so a handler is already in the right place. Exceptions thrown out of one are caught and logged at Warning — which means **a mistake inside your handler disappears silently**. Keep handlers cheap and non-throwing.
 
@@ -217,7 +255,7 @@ Capture a primitive before the hop, re-resolve on the other side.
 
 ## Read the result from the event, not the next line
 
-Because those six drivers land on the **next game tick**, a snapshot query read immediately after one still returns the pre-call state:
+The drivers apply their effect on the **next game tick**, so a snapshot query read immediately after one still returns the pre-call state:
 
 ```csharp
 // Subscribe once. The tally is current inside the handler.
@@ -240,6 +278,7 @@ var state = mix.GetCurrentMatchState();                 // on the game thread
 ReportReady(mix.GetEffectiveReadyCount(), mix.GetPlayersRequiredToStart());
 
 if (state == MatchState.MapVoting)   ReportMapVote(mix.GetMapVoteTallies());
+// A deferred vote raises no state change - mirror this on MapVotingStarted too.
 if (state == MatchState.PickingTeam) ReportPickTurn(mix.GetActivePickingTeam());
 if (mix.GetActiveTimeoutTeam() is { } team)
     ReportTimeout(team, mix.GetActiveTimeoutRemainingSeconds());
