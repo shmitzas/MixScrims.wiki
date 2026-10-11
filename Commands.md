@@ -10,7 +10,7 @@ All commands support customizable aliases defined in configuration.
 | `!rtv` | `!rockthevote` | Warmup | Vote to restart the map vote (rock the vote). Triggers when `ceil(humans * VoteThresholdRatio)` players have voted (default `0.5`, floored by `MinimumVotesRequired`). |
 | `!timeout` | `!pause` | Match | Vote for team timeout (needs team size − 1 Yes votes) |
 | `!surrender` | `!gg` | Match | Vote to surrender (unanimous — every teammate must vote Yes) |
-| `!votekick <name>` | `!vk` | Match | Vote to kick a teammate (all other teammates must vote YES) |
+| `!votekick <name>` | `!vk` | Match | Vote to kick a teammate (all other teammates must vote YES). A consumer can switch this server-wide, making it usable in any state against any player |
 | `!invite` | `!inv` | Any time | Send Discord invite for more players |
 | `!volunteer_captain` | `!volcap`, `!selfcapt` | Warmup, Map Chosen | Volunteer as captain (`!volcap ct` or `!volcap t`). The team argument is **optional** while built-in menus are suppressed — see the note below. |
 | `!stay` | `!st` | Picking Starting Side | Keep sides after knife round (captain only) |

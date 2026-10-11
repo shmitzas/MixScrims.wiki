@@ -305,7 +305,7 @@ A disconnect can resolve the vote on its own: the electorate is re-sized against
 event Action<Team, ulong /* targetSteamId */, ulong /* initiatorSteamId */>? VoteKickStarted;
 ```
 
-Fires when a vote kick opens. Fires only once even when both CT and T can run a vote simultaneously (each side gets its own event).
+Fires when a vote kick opens. Fires only once even when both CT and T can run a vote simultaneously (each side gets its own event). A server-wide vote kick carries `Team.None`; see [API Reference](API-Reference#server-wide-vote-kick).
 
 ### `VoteKickCast`
 
@@ -325,7 +325,7 @@ public sealed record VoteKickCastEventArgs(
     int EligibleVotes);
 ```
 
-The running tally in the payload lets consumers render a progress bar without a separate snapshot read.
+The running tally in the payload lets consumers render a progress bar without a separate snapshot read. `EligibleVotes` is the bar to reach, so in a server-wide vote it is the ratio threshold rather than the size of the electorate.
 
 ### `VoteKickResult`
 
@@ -333,9 +333,9 @@ The running tally in the payload lets consumers render a progress bar without a 
 event Action<Team, bool /* passed */>? VoteKickResult;
 ```
 
-Fires when a vote kick resolves. A passing vote is followed by the target player getting kicked. Also fires with `passed: false` when the target disconnects mid-vote — there is nothing left to kick — and with `passed: true` when a disconnect leaves the remaining eligible voters already unanimous.
+Fires when a vote kick resolves. A passing vote is followed by the target player getting kicked. Also fires with `passed: false` when the target disconnects mid-vote — there is nothing left to kick — and with `passed: true` when a disconnect leaves the remaining eligible voters already unanimous. In a server-wide vote a disconnect re-sizes the electorate and so re-derives the threshold, which can resolve the vote either way.
 
-**Snapshot pair:** `GetVoteKickTargetCt()`, `GetVoteKickTargetT()`, `GetVoteKickTallyCt()`, `GetVoteKickTallyT()`
+**Snapshot pair:** `GetVoteKickTargetCt()`, `GetVoteKickTargetT()`, `GetVoteKickTallyCt()`, `GetVoteKickTallyT()`, `GetVoteKickTargetServerWide()`, `GetVoteKickTallyServerWide()`
 
 ---
 

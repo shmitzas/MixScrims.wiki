@@ -177,8 +177,12 @@ With the defaults, `!ready` and `!rtv` reminders are hidden during team picking,
 |----------|------|---------|-------------|
 | `Enabled` | `bool` | `true` | Enables or disables the `!votekick` command entirely |
 | `VoteKickTime` | `int` | `30` | Time in seconds before an active vote kick expires if not all eligible players have voted |
+| `MinimumVotesRequired` | `int` | `1` | **Server-wide mode only.** Floor on the YES-vote threshold. The effective threshold is `max(MinimumVotesRequired, ceil(electorate * VoteThresholdRatio))`, clamped to the electorate. |
+| `VoteThresholdRatio` | `double` | `0.5` | **Server-wide mode only.** Fraction of eligible humans whose YES votes carry the kick. Ignored by a team vote, which is unanimous. |
 
 > **How it works:** The initiating player automatically votes YES. All other teammates (excluding the target) must **unanimously** vote YES within the time limit for the kick to pass. Any NO vote immediately fails the vote. Bots automatically vote YES. Only one active vote per team is allowed at a time, but CT and T teams may each run a vote simultaneously.
+
+> **Server-wide mode:** a consumer plugin can call `SetServerWideVoteKick(true)` to replace the above with a single server-wide vote — usable in any state bar a map load or post-match teardown, put to every human on the server rather than one team, and carried by the ratio threshold above instead of unanimity. Bots neither vote nor count towards the threshold, and the target is still excluded. The two knobs are read only in this mode; see [API Reference](API-Reference#server-wide-vote-kick).
 
 ## RtvConfig Object
 

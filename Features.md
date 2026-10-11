@@ -44,6 +44,7 @@ Remove disruptive players from an active match through team consensus:
 - Spectators and bots are excluded
 - Initiated with `!votekick <name>` or `!vk <name>` command
 - Can be disabled via `VoteKick.Enabled: false`
+- A consumer plugin may switch the vote server-wide (`SetServerWideVoteKick`), which drops the Match-state and same-team restrictions and passes the kick on a ratio of the players present instead of unanimity
 
 ### Player Leave Punishment
 Discourage match abandonment with automatic punishment:
@@ -295,7 +296,7 @@ Configure how matches start:
 | Vote Kick | ✅ Yes | ✅ Yes | Disabled |
 | Command System (23 Cmds) | ✅ Yes | ❌ No | Always Active |
 | Multi-Language | ✅ Yes | ❌ No | Always Active |
-| Plugin API (93 methods) | ❌ No | ❌ No | Always Active |
+| Plugin API (97 methods) | ❌ No | ❌ No | Always Active |
 
 ---
 

@@ -93,7 +93,7 @@ Captains are not elected on this path, so set them with `SetCtCaptain()` / `SetT
 
 **`StartKnifeRound()` seals the pick rosters — but only out of team picking.** At the end of the pick phase it promotes the picked rosters to the playing ones and latches them for the match. From anywhere else it runs the knife round and leaves the rosters untouched, so a knife round staged earlier — a captain election before picking, say — does not consume the pick phase that follows. It still does the full round transition for you either way; [the timeline is in the reference](API-Reference#startkniferound), and `SetMatchState(MatchState.KnifeRound)` is the one that gives you the state and nothing else.
 
-**After a match, reset before changing map: `CancelMatch()` then `ChangeMap(...)`.** Only the reset clears the playing rosters, captains and ready list; `ChangeMap()` alone carries the finished match's rosters onto the new map. The state itself is safe either way — a map change out of `Ended` comes up in `Warmup`, not `Ended`, where RTV and `!ready` are both inert. `ChangeMap()` only accepts maps listed in `maps.jsonc`.
+**After a match, change map with `ChangeMapAfterMatch(...)`.** It clears the playing rosters, captains and ready list and switches level in one step — `ChangeMap()` alone carries the finished match's rosters onto the new map, and `CancelMatch()` before it drops the server into warmup on the old one for the five seconds until the level goes. The state is safe on every path: a map change out of `Ended` comes up in `Warmup`, not `Ended`, where RTV and `!ready` are both inert. Both members only accept maps listed in `maps.jsonc`.
 
 **Releasing `SetPhaseProgressionHeld(false)` does not re-run the decision it blocked.** The ready check is edge-triggered by `!ready`, `!unready` and disconnects, so a lobby that readied up while you held it stays exactly where it is on release. `ForceAllPlayersToReady()` will not nudge it — it only adds players who are not already ready, so against a fully-ready lobby it does nothing at all. Call `StartMapVoting()` or `StartTeamPicking()` yourself.
 
@@ -181,14 +181,15 @@ Held, the ten-second post-match reset does not run. The match sits in `Ended`, h
 ```csharp
 mix.MatchEnded += (winner, ct, t) => Core.Scheduler.NextTick(() =>
 {
-    mix.CancelMatch();              // applied next tick: clears rosters, captains, ready list
-    mix.ChangeMap(nextMap);         // must be a map from maps.jsonc
+    // Announces now; resets and switches level together five seconds later.
+    if (!mix.ChangeMapAfterMatch(nextMap))   // must be a map from maps.jsonc
+        mix.CancelMatch();                   // unknown map, or a change already in flight
 });
 ```
 
-That lands in `Warmup`, though not by being restored on load. `CancelMatch()` defers its reset by a tick, so `ChangeMap()` goes first and sets `MapLoading`; the reset then lands a tick later and overwrites that with `Warmup`. By the time the map actually loads, the restore step sees a state that is no longer `MapLoading` and bails without rewriting anything. `Warmup` is what you want either way — `Ended` is a dead end where RTV and `!ready` are both inert. Leaving the hold set across the map change is fine and keeps the next cycle yours; **clearing it in `Unload` is not optional**, or the server is stranded with no one driving it.
+The new map comes up in `Warmup` with the rosters, captains and ready list cleared — `Ended` is a dead end where RTV and `!ready` are both inert. The reset rides with the level change on purpose: it re-execs `warmup.cfg`, and running it any earlier respawns everyone into warmup on a map that is about to be discarded. Leaving the hold set across the map change is fine and keeps the next cycle yours; **clearing it in `Unload` is not optional**, or the server is stranded with no one driving it.
 
-`nextMap` must name a `maps.jsonc` entry, by either `Name` or `Id`. If you pick it with a vote of your own, read the pool from [`GetConfiguredMapPool()`](API-Reference#getconfiguredmappool), which returns it during a match and whose entries feed straight back into `ChangeMap()`; [`GetVoteableMapDisplayNames()`](API-Reference#map-voting) is the live vote and is empty when none is open. To run that vote **without** building a menu of your own, use [`StartDeferredMapVote()`](API-Reference#startdeferredmapvote) — it runs MixScrims' vote during live play and parks the winner for you. Plain `StartMapVoting()` loads the winning map at its own deadline.
+`nextMap` must name a `maps.jsonc` entry, by either `Name` or `Id`. If you pick it with a vote of your own, read the pool from [`GetConfiguredMapPool()`](API-Reference#getconfiguredmappool), which returns it during a match and whose entries feed straight back in; [`GetVoteableMapDisplayNames()`](API-Reference#map-voting) is the live vote and is empty when none is open. To run that vote **without** building a menu of your own, use [`StartDeferredMapVote()`](API-Reference#startdeferredmapvote) — it runs MixScrims' vote during live play and parks the winner for you. Plain `StartMapVoting()` loads the winning map at its own deadline.
 
 ### Captains leave, and MixScrims replaces them
 

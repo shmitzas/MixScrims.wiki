@@ -207,6 +207,8 @@ There is no tally getter for the timeout vote. Its pass threshold sits one *belo
 | `ulong? GetVoteKickTargetT()` | T vote-kick target, or null |
 | `(int Yes, int Cast, int Eligible) GetVoteKickTallyCt()` | CT tally; all three are `0` when idle |
 | `(int Yes, int Cast, int Eligible) GetVoteKickTallyT()` | T tally |
+| `ulong? GetVoteKickTargetServerWide()` | Server-wide vote-kick target, or null. Always null unless `SetServerWideVoteKick(true)` is in force |
+| `(int Yes, int Cast, int Eligible) GetVoteKickTallyServerWide()` | Server-wide tally. `Eligible` is the YES votes **needed to pass**, not the electorate size — a ratio bar is what a progress display counts towards |
 
 `Eligible` is the whole electorate — the team minus the kick target, initiator included — so it is also the pass threshold, and `Cast` can never exceed it. It shrinks when an eligible voter disconnects mid-vote.
 
@@ -330,12 +332,12 @@ Raises `TimeoutVoteCast` / `SurrenderVoteCast`, then `TimeoutVoteResult` / `Surr
 void CastVoteKickVote(ulong steamId, Team team, bool voteYes);
 ```
 
-Answers a vote kick. `team` is explicit because CT and T can run vote kicks simultaneously.
+Answers a vote kick. `team` is explicit because CT and T can run vote kicks simultaneously. Pass `Team.None` for a server-wide vote, where the team-membership guard does not apply.
 
 | Guard | No-op when |
 |-------|-----------|
-| Team | Not `Team.CT` or `Team.T` |
-| Vote open | That team has no vote kick in progress |
+| Team | Not `Team.CT`, `Team.T` or `Team.None` |
+| Vote open | That vote has no kick in progress |
 | Player | SteamID unknown or player disconnected |
 | Team membership | The player is not on `team` |
 | Duplicate | The player already voted for that team's kick |
@@ -543,6 +545,28 @@ A driver that opens `mp_friendlyfire` for a phase of its own — settling a knif
 
 ---
 
+## Server-wide vote kick
+
+| | Config (`config.jsonc`) | Runtime members |
+|---|---|---|
+| Vote kick scope | `VoteKick.MinimumVotesRequired` · `VoteKick.VoteThresholdRatio` | `void SetServerWideVoteKick(bool)` · `bool IsServerWideVoteKick()` |
+
+Off by default; nothing inside MixScrims turns it on. With it set, `!votekick` changes in three ways at once, because the three are not separable — a server-wide electorate under unanimity would let one holdout block a full server, and an any-state vote scoped to a team has no electorate during Warmup:
+
+| | Default | Server-wide |
+|---|---|---|
+| States | `Match` only | Any, except `MapLoading`, `MapChosen`, `Reset` and `Ended` |
+| Electorate | The caller's team, minus the target | Every human on the server, minus the target |
+| Bar | Unanimous | `max(MinimumVotesRequired, ceil(electorate * VoteThresholdRatio))`, clamped to the electorate — the same formula `Rtv` uses |
+| Bots | Auto-vote YES and count | Neither vote nor count |
+| A NO vote | Fails the kick immediately | Counts as an absent YES; the vote closes early only once the remaining ballots cannot reach the bar |
+
+The vote is keyed `Team.None`, so it raises `VoteKickStarted` / `VoteKickCast` / `VoteKickResult` with that team and is read through `GetVoteKickTargetServerWide()` / `GetVoteKickTallyServerWide()`. The CT and T getters stay idle throughout, and `GetVoteKickTallyServerWide().Eligible` is the YES count needed rather than the electorate size.
+
+Restore it in `Unload`: the flag outlives the consumer otherwise.
+
+---
+
 ## Match state and plugin state
 
 | Member | Behaviour |
@@ -566,6 +590,7 @@ A driver that opens `mp_friendlyfire` for a phase of its own — settling a knif
 | `void StartMatch()` | Starts the competitive match with live rounds and scoring |
 | `void CancelMatch()` | Cancels the current match and resets match state. **Applied on the next game tick**, not inline |
 | `void ChangeMap(string mapName = "", string workshopId = "")` | Changes map. Pass `mapName` for an official map or a workshop map alike; `workshopId` is there for when you hold only the item ID. Both must name an entry in `maps.jsonc` |
+| `bool ChangeMapAfterMatch(string mapName, int announceSeconds = 5)` | Changes map after a match. Announces inline, then resets the match and switches level together once `announceSeconds` has passed. False when the map is unknown or a change is already in flight |
 
 ### `StartKnifeRound()`
 
@@ -593,7 +618,7 @@ Moving the state off `MapVoting` afterwards does stop the load — the deadline 
 
 ### `StartDeferredMapVote()`
 
-Opens the same vote as [`StartMapVoting()`](#startmapvoting) — same ballot from the same pool, same menu, same per-vote chat tally, same winner announcement — but **without taking the match state**, so it can run during a live round. At the deadline MixScrims announces the winner and raises [`MapVotingEnded`](Events#mapvotingended), then stops: no state change, no map load. You keep the result and act on it when you choose, typically with [`ChangeMap()`](#changemap).
+Opens the same vote as [`StartMapVoting()`](#startmapvoting) — same ballot from the same pool, same menu, same per-vote chat tally, same winner announcement — but **without taking the match state**, so it can run during a live round. At the deadline MixScrims announces the winner and raises [`MapVotingEnded`](Events#mapvotingended), then stops: no state change, no map load. You keep the result and act on it when you choose, typically with [`ChangeMapAfterMatch()`](#changemapaftermatch).
 
 `voteSeconds` sets the vote length; anything not positive uses `DefaultVoteTimeSeconds`. The vote menu is built `SetPlayerFrozen(false)`, so it neither freezes a player nor traps them in it.
 
@@ -621,9 +646,19 @@ It also refuses while the state is `MapLoading` or `MapChosen`, logging a Warnin
 
 **The switch is not immediate.** The call enters `MapLoading` and announces the change in chat inline, then issues the map command about five seconds later. Anything you schedule in between still runs on the old map, and the refusal above means a second `ChangeMap()` inside that window is dropped.
 
-**After a match, reset before changing map: `CancelMatch()` then `ChangeMap(...)`.** Only the reset clears the playing rosters, captains and ready list, so `ChangeMap()` on its own carries the finished match's rosters onto the new map. `CancelMatch()` applies on the next tick while `ChangeMap()` runs inline, so a snapshot query between the two still reads the finished match.
+**After a match, use [`ChangeMapAfterMatch()`](#changemapaftermatch) instead.** `CancelMatch()` then `ChangeMap(...)` works, but the reset re-enters warmup on the finished map and players watch themselves respawn there for the five seconds before the level goes.
 
 The state is safe either way — a map change out of `Ended` comes up in `Warmup` rather than carrying `Ended` across, where RTV and `!ready` are both inert.
+
+### `ChangeMapAfterMatch()`
+
+The post-match form of [`ChangeMap()`](#changemap), for a consumer driving its own end-of-match flow. It resolves `mapName` against `maps.jsonc` the same way, refuses the same `MapLoading` / `MapChosen` states, and enters `MapLoading` and announces the change inline. What differs is the other end: when `announceSeconds` elapses it resets the match and issues the map command **in one callback**.
+
+That ordering is the whole point. `CancelMatch()` re-execs `warmup.cfg`, whose `mp_warmup_start 1` drops the server into warmup and respawns everyone — and the reset defers that exec by a tick, so running it alongside the level change puts it behind the loading screen. Called the other way round, players sit respawned in warmup on a map that is about to be discarded for the whole delay, and the ~40-cvar exec stalls a server they can still see. MixScrims' own post-match reload has always had this shape; this member is it, with an announcement and a chosen map.
+
+It returns **false**, changes nothing and logs when `mapName` is empty, names no `maps.jsonc` entry, or a map change is already in flight. Fall back to [`CancelMatch()`](#match-flow-control) on a false so the server still lands in `Warmup`.
+
+The new map comes up in `Warmup` with the rosters, captains and ready list cleared.
 
 ## Team configuration
 
@@ -720,13 +755,13 @@ The queue holds players who disconnected during a match and are awaiting the con
 | **Menu request events** (3) | `CaptainMenuRequested`, `VolunteerCaptainMenuRequested`, `MapVoteMenuRequested` |
 | **Match flow drivers** (6, across 7 methods) | `CastMapVote()`, `CastTimeoutVote()`, `CastSurrenderVote()`, `CastVoteKickVote()`, `PickPlayerForTeam()`, `PickPlayerForTeamBySlot()`, `ChooseStartingSide()` |
 | **Captain setters** (5) | `VolunteerAsCaptain()`, `SetCtCaptain()`, `SetTCaptain()`, `SetCtCaptainBySlot()`, `SetTCaptainBySlot()` |
-| **Snapshot queries** (35) | `GetReadyPlayers()`, `GetEffectiveReadyCount()`, `IsPlayerReady()`, `GetMinimumReadyPlayers()`, `GetPlayersRequiredToStart()`, `GetRequireAllConnectedPlayersToBeReady()`, `GetCtCaptain()`, `GetTCaptain()`, `GetCtCaptainSlot()`, `GetTCaptainSlot()`, `GetStartingSidePicker()`, `GetCtTeamName()`, `GetTTeamName()`, `GetMatchScore()`, `GetMapVoteTallies()`, `GetVoteableMapDisplayNames()`, `GetMapVoteSecondsRemaining()`, `GetPlayerMapVote()`, `IsDeferredMapVoteRunning()`, `GetActivePickingTeam()`, `IsTeamPickingFinalized()`, `GetUnpickedPlayers()`, `GetUnpickedPlayerSlots()`, `GetCurrentPickIndex()`, `GetNextPickingTeam()`, `GetActiveTimeoutRemainingSeconds()`, `GetActiveTimeoutTeam()`, `GetRemainingTimeoutsCt()`, `GetRemainingTimeoutsT()`, `GetVoteKickTargetCt()`, `GetVoteKickTargetT()`, `GetVoteKickTallyCt()`, `GetVoteKickTallyT()`, `GetActiveSurrenderVoteTeam()`, `GetSurrenderVoteTally()` |
+| **Snapshot queries** (37) | `GetReadyPlayers()`, `GetEffectiveReadyCount()`, `IsPlayerReady()`, `GetMinimumReadyPlayers()`, `GetPlayersRequiredToStart()`, `GetRequireAllConnectedPlayersToBeReady()`, `GetCtCaptain()`, `GetTCaptain()`, `GetCtCaptainSlot()`, `GetTCaptainSlot()`, `GetStartingSidePicker()`, `GetCtTeamName()`, `GetTTeamName()`, `GetMatchScore()`, `GetMapVoteTallies()`, `GetVoteableMapDisplayNames()`, `GetMapVoteSecondsRemaining()`, `GetPlayerMapVote()`, `IsDeferredMapVoteRunning()`, `GetActivePickingTeam()`, `IsTeamPickingFinalized()`, `GetUnpickedPlayers()`, `GetUnpickedPlayerSlots()`, `GetCurrentPickIndex()`, `GetNextPickingTeam()`, `GetActiveTimeoutRemainingSeconds()`, `GetActiveTimeoutTeam()`, `GetRemainingTimeoutsCt()`, `GetRemainingTimeoutsT()`, `GetVoteKickTargetCt()`, `GetVoteKickTargetT()`, `GetVoteKickTallyCt()`, `GetVoteKickTallyT()`, `GetVoteKickTargetServerWide()`, `GetVoteKickTallyServerWide()`, `GetActiveSurrenderVoteTeam()`, `GetSurrenderVoteTally()` |
 | **Localization** (1) | `GetLocalizedString()` |
-| **Suppression** (6) | `SetBuiltInMenusSuppressed()`, `SetBuiltInCenterHtmlSuppressed()`, `AreBuiltInMenusSuppressed()`, `IsBuiltInCenterHtmlSuppressed()`, `SetFaceitLikeDamageControlSuppressed()`, `IsFaceitLikeDamageControlSuppressed()` |
+| **Suppression and mode switches** (8) | `SetBuiltInMenusSuppressed()`, `SetBuiltInCenterHtmlSuppressed()`, `AreBuiltInMenusSuppressed()`, `IsBuiltInCenterHtmlSuppressed()`, `SetFaceitLikeDamageControlSuppressed()`, `IsFaceitLikeDamageControlSuppressed()`, `SetServerWideVoteKick()`, `IsServerWideVoteKick()` |
 | **Flow control** (4) | `SetPhaseProgressionHeld()`, `IsPhaseProgressionHeld()`, `SetNextPickingTeam()`, `GetNextPickingTeam()` |
 | **Config getters** (8) | `GetCaptainsEnabled()`, `GetSkipTeamPickingEnabled()`, `GetSkipMapVotingEnabled()`, `GetAllowVolunteerCaptainsEnabled()`, `GetTimeoutDurationSeconds()`, `GetTotalTimeoutsPerTeam()`, `GetDefaultVoteTimeSeconds()`, `GetConfiguredMapPool()` |
 | **State management** (4) | `GetCurrentMatchState()`, `SetMatchState()`, `GetCurrentPluginState()`, `SetPluginState()` |
-| **Match flow control** (9) | `StartWarmup()`, `StartMapVoting()`, `StartDeferredMapVote()`, `EndDeferredMapVote()`, `StartTeamPicking()`, `StartKnifeRound()`, `StartMatch()`, `CancelMatch()`, `ChangeMap()` |
+| **Match flow control** (10) | `StartWarmup()`, `StartMapVoting()`, `StartDeferredMapVote()`, `EndDeferredMapVote()`, `StartTeamPicking()`, `StartKnifeRound()`, `StartMatch()`, `CancelMatch()`, `ChangeMap()`, `ChangeMapAfterMatch()` |
 | **Team configuration** (2) | `SetCounterTerroristsTeamName()`, `SetTerroristsTeamName()` |
 | **Timeout & surrender** (5) | `StartTimeoutCt()`, `StartTimeoutT()`, `StopTimeout()`, `SurrenderCt()`, `SurrenderT()` |
 | **Player management** (5) | `ForceAllPlayersToReady()`, `ForceAllPlayersToUnready()`, `KickNotPlayingPlayers()`, `KickNotPickedPlayers()`, `PreventNewPlayersJoining()` |
