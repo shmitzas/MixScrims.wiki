@@ -114,7 +114,7 @@ The pool comes from `maps.jsonc` and the vote runs once warmup ends:
 - Players can change votes with `!revote` command
 - Recent maps automatically excluded from voting (configurable count, default: 2 maps)
 - Supports both official and workshop maps
-- Individual maps can be marked as non-votable while remaining in pool
+- Individual maps can be taken out of rotation by commenting their entry out in `maps.jsonc`
 - Vote results announced in real-time
 - Custom display names for map presentation
 
