@@ -86,13 +86,29 @@ Discourage match abandonment with automatic punishment:
 Ends a match that no longer has the players to finish it, instead of leaving it half-empty:
 - Off by default (`AutoResetOnLeave.Enabled`)
 - Triggers when the non-bot players across the CT and T rosters together drop below
-  `MinimumPlayersRequired`, which is `0` — i.e. the check is off — until you raise it
+  `MinimumPlayersRequired` (default: 10). At `0` the check can never trip — MixScrims logs
+  a startup warning in that case
 - Warns in chat and waits out `GracePeriodSeconds` (default: 30) before acting, so a
   reconnect cancels the reset
 - Skipped during Warmup, Map Loading and Map Chosen; active in every other state
 - If the last human leaves, the reset is deferred to the next player's join, because an empty
   server hibernates and timers stop firing
 - See [Configuration](Configuration#autoresetonleaveconfig-object) for details
+
+### Captain Leaving During Team Picking
+A captain who disconnects mid-pick used to strand the ladder:
+- `ResetOnCaptainLeave` (default: `true`) resets the mix back to warmup and says so in chat
+- Set it to `false` to draw a replacement captain and continue the ladder instead; the mix only
+  resets then if no replacement can be found at all
+- Applies to team picking only. Captain succession during warmup and mid-match is unchanged
+
+### Pick Timeout
+An AFK captain strands the ladder exactly as a disconnected one does, so each pick is bounded:
+- `PickTimeoutSeconds` (default: 90) per pick; `0` disables the backstop
+- The captain is warned in chat 30 seconds before it fires
+- On expiry a random eligible player is picked for them and the ladder continues normally
+- The auto-pick goes through the same path a manual pick does, so consumer plugins see an
+  ordinary `PlayerPickedForTeam`
 
 ### Discord Integration
 `!invite` posts to every webhook configured in `discord_config.jsonc`:

@@ -14,6 +14,7 @@ Config file location: `csgo/addons/swiftlys2/plugins/MixScrims/config.jsonc`
 | `MoveOverflowPlayersToSpec` | `bool` | `true` | Automatically moves extra players (beyond 10) to spectator |
 | `DisallowVotePreviousMaps` | `int` | `2` | Number of recently played maps to exclude from voting |
 | `DefaultVoteTimeSeconds` | `int` | `30` | Duration of the map voting state in seconds |
+| `PickTimeoutSeconds` | `int` | `90` | Seconds a captain has to make each pick before a random eligible player is chosen for them. The captain is warned 30 seconds before it fires. `0` disables the backstop, and the ladder then waits indefinitely on an AFK captain. |
 | `TimeoutDurationSeconds` | `int` | `60` | Duration of team timeouts in seconds |
 | `Timeouts` | `int` | `3` | Number of timeouts available per team |
 | `PreventNotPickedPlayersFromJoiningOngoingMatch` | `bool` | `false` | Prevents players who weren't picked from joining an ongoing match |
@@ -23,6 +24,7 @@ Config file location: `csgo/addons/swiftlys2/plugins/MixScrims/config.jsonc`
 | `AllowVolunteerCaptains` | `bool` | `false` | Allows players to volunteer themselves as captains |
 | `SkipMapVoting` | `bool` | `false` | Skips map voting and uses the first configured map |
 | `DisableCaptains` | `bool` | `false` | Completely disables the captain system |
+| `ResetOnCaptainLeave` | `bool` | `true` | What happens when a captain disconnects **during team picking**. `true` resets the mix back to warmup; `false` draws a replacement captain and continues the ladder, resetting only if no replacement can be found. Has no effect in warmup or mid-match, where captain succession is unchanged. |
 | `ShowReadyStatusInChat` | `bool` | `true` | Displays player ready status in the chat |
 | `ShowReadyStatusInScoreboard` | `bool` | `true` | Displays player ready status in the scoreboard |
 | `ShowReadyStatusInCenterHtml` | `bool` | `true` | Displays player ready status in center HTML panel |
@@ -172,7 +174,7 @@ With the defaults, `!ready` and `!rtv` reminders are hidden during team picking,
 | Variable | Type | Default | Description |
 |----------|------|---------|-------------|
 | `Enabled` | `bool` | `false` | Enables automatic match reset when too many players leave during a match |
-| `MinimumPlayersRequired` | `int` | `0` | Minimum number of players that must remain connected to avoid an auto-reset. `0` disables the player count check |
+| `MinimumPlayersRequired` | `int` | `10` | Minimum number of players that must remain connected to avoid an auto-reset. `0` disables the player count check, which makes the whole feature inert — MixScrims logs a startup warning when `Enabled` is `true` and this is left at `0`. |
 | `GracePeriodSeconds` | `int` | `10` | Time to wait (in seconds) after a player leaves before checking whether to reset |
 
 ## VoteKickConfig Object

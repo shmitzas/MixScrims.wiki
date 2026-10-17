@@ -194,6 +194,10 @@ Captains alternate picking players for their teams.
 - Players automatically moved to picked team
 - Continues until all players assigned
 - Extra players moved to spectator (if `MoveOverflowPlayersToSpec` is true)
+- Each pick is bounded by `PickTimeoutSeconds` (default: 90). The captain is warned 30 seconds
+  before it expires, then a random eligible player is picked for them
+- A captain who disconnects here resets the mix by default; set `ResetOnCaptainLeave` to `false`
+  to draw a replacement and continue instead
 
 **Picking Order:**
 1. Random captain picks first player
