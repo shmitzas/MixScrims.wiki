@@ -13,7 +13,7 @@ Config file location: `csgo/addons/swiftlys2/plugins/MixScrims/config.jsonc`
 | `FaceitLikeDamageControl` | `bool` | `true` | Reflects friendly fire damage back to the attacker (FACEIT-style) |
 | `MoveOverflowPlayersToSpec` | `bool` | `true` | Automatically moves extra players (beyond 10) to spectator |
 | `DisallowVotePreviousMaps` | `int` | `2` | Number of recently played maps to exclude from voting |
-| `DefaultVoteTimeSeconds` | `int` | `30` | Duration of the map voting state in seconds |
+| `DefaultVoteTimeSeconds` | `int` | `30` | Duration of the map voting state in seconds. Also the fallback ballot length for the surrender and timeout votes when their own `VoteTimeSeconds` is left at `0` |
 | `PickTimeoutSeconds` | `int` | `90` | Seconds a captain has to make each pick before a random eligible player is chosen for them. The captain is warned 30 seconds before it fires. `0` disables the backstop, and the ladder then waits indefinitely on an AFK captain. |
 | `TimeoutDurationSeconds` | `int` | `60` | Duration of team timeouts in seconds |
 | `Timeouts` | `int` | `3` | Number of timeouts available per team |
@@ -35,6 +35,8 @@ Config file location: `csgo/addons/swiftlys2/plugins/MixScrims/config.jsonc`
 | `HideCommandRemindersDuringPhases` | `object` | See [HideCommandRemindersDuringPhases](#hidecommandremindersduringphases-object) | Per-reminder list of match states in which the reminder is suppressed |
 | `VoteKick` | `object` | See [VoteKickConfig](#votekickconfig-object) | Configuration for the in-game teammate vote kick system |
 | `Rtv` | `object` | See [RtvConfig](#rtvconfig-object) | Configuration for the warmup `!rtv` (rock the vote) command |
+| `Surrender` | `object` | See [SurrenderConfig](#surrenderconfig-object) | Configuration for the in-match `!surrender` team vote |
+| `TimeoutVote` | `object` | See [TimeoutVoteConfig](#timeoutvoteconfig-object) | Configuration for the `!timeout` team vote. The timeout itself is tuned by `TimeoutDurationSeconds` / `Timeouts` |
 | `AutoResetOnLeave` | `object` | See [AutoResetOnLeaveConfig](#autoresetonleaveconfig-object) | Configuration for automatically resetting the match when players leave |
 | `PunishPlayerLeaves` | `bool` | `false` | Enables the player leave punishment system |
 | `PlayerLeavePunishment` | `object` | See [LeavePunishment](#leavepunishment-object) | Configuration for player leave punishment settings |
@@ -196,6 +198,30 @@ With the defaults, `!ready` and `!rtv` reminders are hidden during team picking,
 | `VoteThresholdRatio` | `double` | `0.5` | Fraction of connected non-bot players whose YES votes are required to pass. With the default `0.5` and 5 humans the threshold is 3; with 6 humans it stays 3; with 7 humans it is 4. |
 
 > **How it works:** `!rtv` is only usable during Warmup. Each player can vote YES at most once; re-running the command yields an "already voted" message. Bots are excluded from both the voter set and the human count. When the threshold is reached the match transitions to the Map Voting state via the standard `StartMapVotingPhase` flow. If a voter disconnects their vote is dropped and the threshold is re-checked against the new human count, which can immediately pass the RTV if enough humans left. The voter set is cleared on plugin reset, on Warmup map load, and after a successful RTV.
+
+## SurrenderConfig Object
+
+| Variable | Type | Default | Description |
+|----------|------|---------|-------------|
+| `Enabled` | `bool` | `true` | Enables or disables the `!surrender` (and `!gg` alias) command entirely. |
+| `VoteTimeSeconds` | `int` | `0` | Seconds the ballot stays open. `0` falls back to `DefaultVoteTimeSeconds`. |
+| `MinimumVotesRequired` | `int` | `1` | Floor on the YES-vote threshold. |
+| `VoteThresholdRatio` | `double` | `1.0` | Fraction of the **whole team** whose YES votes carry the surrender, as `max(MinimumVotesRequired, ceil(teamSize * ratio))`, clamped to the team size. The default `1.0` is unanimous, which is what surrender always required. On a 5-man team `0.8` needs 4, `0.6` needs 3 and `0.5` needs 3. |
+| `AutoPassTeamSize` | `int` | `2` | Teams at or below this size surrender without a ballot — with the caller's own YES counted there is nobody left to put it to. `0` always opens a vote. |
+
+> **How it works:** `!surrender` is usable during Match and Knife Round. The caller's YES is counted automatically and they are not prompted, so the electorate is the team including them. Bots vote YES automatically. The vote closes the moment the outcome is settled rather than waiting out the timer — once the YES count reaches the threshold, or once enough NO votes make it unreachable. A voter disconnecting re-sizes the electorate and can settle the vote immediately.
+
+## TimeoutVoteConfig Object
+
+| Variable | Type | Default | Description |
+|----------|------|---------|-------------|
+| `Enabled` | `bool` | `true` | Enables or disables the `!timeout` (and `!pause` alias) command entirely. |
+| `VoteTimeSeconds` | `int` | `0` | Seconds the ballot stays open. `0` falls back to `DefaultVoteTimeSeconds`. |
+| `MinimumVotesRequired` | `int` | `1` | Floor on the YES-vote threshold. |
+| `VoteThresholdRatio` | `double` | `0.8` | Fraction of the **whole team** whose YES votes carry the timeout, same formula as `SurrenderConfig`. The default `0.8` is "everyone but one" on the 5-man teams this plugin is built around, which is what the timeout vote always required. On other team sizes it no longer tracks team−1 exactly — a 10-man team needs 8 rather than 9. |
+| `AutoPassTeamSize` | `int` | `2` | Teams at or below this size take the timeout without a ballot. `0` always opens a vote. |
+
+> **How it works:** Same electorate and early-close rules as the surrender vote. The length and number of timeouts stay on `TimeoutDurationSeconds` and `Timeouts`; this section only governs the vote that calls one.
 
 ## Commands Object
 

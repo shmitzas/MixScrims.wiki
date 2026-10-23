@@ -34,7 +34,7 @@ Most members resolve a player through a CS2 native — the SteamID or slot you p
 
 **Never carry an `IPlayer` across a marshal hop, or store one in a field.** It is dependable only on the tick you obtained it. Capture `IPlayer.PlayerID` — the slot, which addresses bots and humans alike and is what MixScrims compares rosters on — and re-resolve on the game thread. See [Controlling Match Flow](Controlling-Match-Flow#carry-primitives-never-an-iplayer).
 
-Events are raised on the game thread as a synchronous side-effect of the mutation that triggered them. An exception thrown out of a subscriber is caught and logged at Warning; it never reaches MixScrims' own code path.
+Events are raised synchronously, as a side-effect of the mutation that triggered them — **on whatever thread performed that mutation, which is not guaranteed to be the game thread.** State transitions, scheduler callbacks and game-event hooks are on it; `TimeoutVote*`, `SurrenderVote*` and `VoteKick*` are raised straight out of a player chat command and are not guaranteed to be. A subscriber that opens a menu, registers a HUD or touches an entity must marshal (`Core.IsGameThread`, else `Core.Scheduler.NextTick`) rather than assume — it costs nothing when the call is already on the game thread. An exception thrown out of a subscriber is caught and logged at Warning; it never reaches MixScrims' own code path — which means a missed marshal surfaces as a silently absent UI, not as a crash.
 
 ---
 

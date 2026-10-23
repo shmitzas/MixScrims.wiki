@@ -696,9 +696,21 @@ Same shape as the timeout vote family. The caller's implicit YES fires through
 On a passing vote, the plugin proceeds through its normal reset flow; no separate "surrendered"
 event is fired.
 
+**`*VoteStarted` is only raised once a ballot is actually going to open.** The small-team
+auto-pass (`AutoPassTeamSize`) and the "nobody on the team" bail both return before it, so a
+started event is always followed by a matching `*VoteResult` and a consumer's ballots can never
+be stranded open. It also means `GetSurrenderVoteTally()` already reports its final `Eligible`
+by the time the started event lands, so the implicit YES arriving next reads as `1/N` rather
+than `1/1`. The same holds for the timeout vote.
+
 A disconnect can resolve the vote on its own: the set of eligible voters is re-sized against
 the remaining team, so the last outstanding voter leaving fires `SurrenderVoteResult` there and
 then rather than at timer expiry. The same holds for `TimeoutVoteResult`.
+
+> **Thread affinity.** These three families (`Timeout*`, `Surrender*`, `VoteKick*`) are the only
+> events raised straight out of a player chat command, so unlike the state-transition events they
+> can arrive off the game thread. Marshal before touching menus, HUDs or entities — see
+> [Thread affinity](API-Reference#thread-affinity).
 
 ```csharp
 private void OnSurrenderVoteResult(Team team, bool passed)

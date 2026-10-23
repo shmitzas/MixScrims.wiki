@@ -43,19 +43,22 @@ players and which server config it execs.
 
 ### Team Timeout System
 Teams can call tactical timeouts during matches:
-- Requires team size − 1 Yes votes (all but one teammate must agree)
+- Vote threshold is a configurable fraction of the team, defaulting to `0.8` — "everyone but
+  one" on a 5-man team, which is what it always required
 - Configurable number of timeouts per team (default: 3)
 - Adjustable timeout duration (default: 60 seconds)
 - Vote initiated with `!timeout` or `!pause` command
+- Tuned through [`TimeoutVote`](Configuration#timeoutvoteconfig-object): `Enabled`,
+  `VoteTimeSeconds`, `MinimumVotesRequired`, `VoteThresholdRatio`, `AutoPassTeamSize`
 
 ### Surrender System
 Teams can vote to end the match early with `!surrender` / `!gg`:
-- Unanimous — every player in the team must vote Yes
+- Vote threshold is a configurable fraction of the team, defaulting to `1.0` — unanimous,
+  which is what it always required
 - Available during the knife round and the live match
 - Ends the match immediately if it passes
-- No config keys of its own: the vote is always on and the unanimity rule is fixed in the
-  plugin source. Only the `gg` alias is editable, through the shared
-  [Commands](Configuration#commands-object) object
+- Tuned through [`Surrender`](Configuration#surrenderconfig-object): `Enabled`,
+  `VoteTimeSeconds`, `MinimumVotesRequired`, `VoteThresholdRatio`, `AutoPassTeamSize`
 
 ### Vote Kick System
 Remove disruptive players from an active match through team consensus:
@@ -342,7 +345,7 @@ Configure how matches start:
 | Knife Round | ✅ Yes | ✅ Yes | Active |
 | Competitive Match | ✅ Yes | ❌ No | Always Active |
 | Team Timeouts | ✅ Yes | ✅ Yes | Active |
-| Surrender Voting | ❌ No | ❌ No | Always Active |
+| Surrender Voting | ✅ Yes | ✅ Yes | Active |
 | Discord Integration | ✅ Yes | ✅ Yes | Active |
 | Player Punishment | ✅ Yes | ✅ Yes | Disabled |
 | Auto Reset on Leave | ✅ Yes | ✅ Yes | Disabled |
