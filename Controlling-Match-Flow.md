@@ -471,9 +471,10 @@ Three consequences for a consumer plugin:
 
 - **No driver switches threads for you.** Every member taking a SteamID resolves that player
   on **your** thread before anything else happens, and resolving touches native state.
-- **The two menu APIs differ.** A built-in SwiftlyS2 menu click (`Core.MenusAPI`) is dispatched
-  through `Task.Run` and reaches your handler **off** the game thread.
-  A CustomHUD menu click runs **inline on** it. Check which your provider is.
+- **The menu APIs differ.** A click in the obsolete classic SwiftlyS2 menu (`Core.MenusAPI`)
+  is dispatched through `Task.Run` and reaches your handler **off** the game thread.
+  A `Core.Menu` or CustomHUD click runs **inline on** it, up to the handler's first `await`.
+  Check which your provider is.
 - **Do not switch threads for the flag setters.** `SetPhaseProgressionHeld`,
   `SetNextPickingTeam` and the three suppression setters are safe from any thread,
   and a deferred write loses the race it exists to win.

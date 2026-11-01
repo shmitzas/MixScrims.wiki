@@ -486,7 +486,7 @@ Safe to call from any thread, and **must not** be marshalled — see [Thread aff
 
 ## Presentation suppression
 
-Two independent switches. Both are `false` by default, and neither changes match logic — each skips the `OpenMenuForPlayer` / `SendCenterHTML` call at its sites. Chat announcements are unaffected.
+Two independent switches. Both are `false` by default, and neither changes match logic — each skips the built-in menu `Open` / `SendCenterHTML` call at its sites. Chat announcements are unaffected.
 
 | | Config (`config.jsonc`) | Runtime members |
 |---|---|---|

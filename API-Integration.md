@@ -234,8 +234,9 @@ that must **not** be marshalled are in
 [API Reference — Thread affinity](API-Reference#thread-affinity).
 
 Calls often arrive from elsewhere: an HTTP continuation, a `Task.Run` body, a Discord gateway
-event, an RCON reply. So does a built-in SwiftlyS2 menu click, because `Core.MenusAPI`
-dispatches it through `Task.Run`. A CustomHUD click is the opposite — inline on the game thread.
+event, an RCON reply. So does a click in the obsolete classic SwiftlyS2 menu, because
+`Core.MenusAPI` dispatches it through `Task.Run`. A `Core.Menu` or CustomHUD click is the
+opposite — inline on the game thread, until the handler's first `await`.
 
 ## Event replay
 

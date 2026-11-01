@@ -41,7 +41,7 @@ Config file location: `csgo/addons/swiftlys2/plugins/MixScrims/config.jsonc`
 | `PunishPlayerLeaves` | `bool` | `false` | Enables the player leave punishment system |
 | `PlayerLeavePunishment` | `object` | See [LeavePunishment](#leavepunishment-object) | Configuration for player leave punishment settings |
 | `Commands` | `object` | See [Commands](#commands-object) | Dictionary of command configurations with permissions and aliases |
-| `SuppressBuiltInMenus` | `bool` | `false` | When true, MixScrims skips every `Core.MenusAPI.OpenMenuForPlayer` site so a consumer plugin can render its own UI. This also makes `!captain` / `!volunteer_captain` raise `CaptainMenuRequested` / `VolunteerCaptainMenuRequested` instead of acting, and accept a bare arg-less form. Only enable this with a consumer plugin attached. See [API Reference — Presentation suppression](API-Reference#presentation-suppression). |
+| `SuppressBuiltInMenus` | `bool` | `false` | When true, MixScrims skips every place it would open a built-in `Core.Menu` menu so a consumer plugin can render its own UI. This also makes `!captain` / `!volunteer_captain` raise `CaptainMenuRequested` / `VolunteerCaptainMenuRequested` instead of acting, and accept a bare arg-less form. Only enable this with a consumer plugin attached. See [API Reference — Presentation suppression](API-Reference#presentation-suppression). |
 | `SuppressBuiltInCenterHtml` | `bool` | `false` | When true, MixScrims skips every `SendCenterHTML` broadcast (ready counter, timeout timer, vote-kick progress, surrender banner). Same opt-in pattern. |
 
 ## Maps Configuration
