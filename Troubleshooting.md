@@ -1,138 +1,102 @@
-Each heading below is the symptom you see on the server. Find yours, then work down the list
-under it.
+# Troubleshooting
 
-If you are still setting the plugin up, read [Installation](Installation) first — most problems
-here are a step that was skipped.
+`DetailedLogging: true` in `config.jsonc` logs every phase change, ready check and vote. Warnings and errors always print.
 
-## Your config edits have no effect
+---
 
-Almost always the wrong directory. MixScrims reads **`configs/plugins/`**, not `plugins/`:
+## Startup
 
-```
-csgo/addons/swiftlys2/configs/plugins/MixScrims/config.jsonc   <- correct
-csgo/addons/swiftlys2/plugins/MixScrims/config.jsonc           <- never read
-```
+| Problem | Cause | Solution |
+|---------|-------|----------|
+| MixScrims does not load | SwiftlyS2 older than 1.5.0 | Update SwiftlyS2 |
+| MixScrims does not load | `config.jsonc` is not valid JSON | Fix it. `//` comments are allowed |
+| Config edits are ignored | Edited a copy outside `addons/swiftlys2/configs/plugins/MixScrims/` | Edit the files there |
+| A setting change did nothing | It applies on restart or at the next warmup | See [Configuration](Configuration) |
+| Warning on every save: `MixScrims: config.jsonc reloaded (command names stay bound until plugin reload).` | — | Expected. `maps.jsonc` and `discord_config.jsonc` log their own `reloaded` line |
+| Error: `maps.jsonc: 9 map entries carry neither "Name" nor "Id"` | `maps.jsonc` is in the format used before 1.12.0 | Rewrite each entry as `{ "Name": "Mirage", "Id": "de_mirage" }` — [Maps](Maps) |
+| Warning at start: `Config: AutoResetOnLeave.Enabled is true but AutoResetOnLeave.MinimumPlayersRequired is 0` | At `0`, the reset never fires | Set it, usually to `MinimumReadyPlayers` |
+| The server's rules never change between phases | The cfg files are not in `csgo/cfg/mixscrims/` | Copy them — [Installation](Installation#steps) |
 
-The second path is where the DLL lives. A `config.jsonc` placed next to the DLL is ignored, and
-the plugin keeps using the real file in `configs/` — so your edits appear to vanish.
+---
 
-Older versions of this wiki printed the wrong path. If you followed it, move your file.
+## Ready-up
 
-## You changed an alias and the old one still works
+| Problem | Cause | Solution |
+|---------|-------|----------|
+| Everyone typed `!ready` and nothing happens | With more than `MinimumReadyPlayers` connected, all must be ready — spectators and bots too | `!forceready`, kick the bots, or set `RequireAllConnectedPlayersToBeReady` to `false` |
+| Nothing starts with a few players | Fewer than `MinimumReadyPlayers` are connected | Lower it, or `!invite` |
+| `!forceready` or `!mix_start` answers **Not enough players!** | Fewer than `MinimumReadyPlayers` are connected | Set `AdminCommandsBypassPlayerLimit` to `true` |
+| No **READY** tags on the scoreboard | `ShowReadyStatusInScoreboard` is `false` | Set it `true`. Applies from the next warmup |
+| The **READY** tag blinks off | Another plugin, such as VipCore or K4-Guilds, writes clan tags | Expected: MixScrims rewrites it every second |
 
-Alias changes need a **plugin reload**, not just a config save.
+---
 
-Most of `config.jsonc` reloads live when you save it. Command names and aliases are bound once
-at load, so they stay as they were until MixScrims is reloaded or the server restarts.
+## Match flow
 
-The server console prints a warning on every save saying as much.
+| Problem | Cause | Solution |
+|---------|-------|----------|
+| **No maps found!** at the map vote, then nothing happens | No map left to offer: all were played within `DisallowVotePreviousMaps`, or `maps.jsonc` is empty | Add maps or lower `DisallowVotePreviousMaps`, then `!mix_reset` |
+| The vote never offers the map just played | `DisallowVotePreviousMaps`. `0` still leaves out the last map | Expected — [Maps](Maps#map-vote) |
+| A blank button in the map vote | A map entry has an `Id` but no `Name` | Give it a `Name` |
+| **Critical error - Captains cannot be assigned** | Fewer than two players to draw captains from | Expected on an empty server |
+| Team picking resets to warmup | A captain left, with `ResetOnCaptainLeave` on | Expected, or set it `false` |
+| A captain holds up team picking | `PickTimeoutSeconds` is `0` | Set it |
+| The knife round goes to a random team | The round timed out or drew | Expected |
+| **You are not the victorious team captain!** | Only the winning captain picks the side | Expected |
+| The match resets part-way | `AutoResetOnLeave`: too few players stayed | Expected, or turn it off |
+| A player joining mid-match is kicked: **Match started and you were not picked** | `PreventNotPickedPlayersFromJoiningOngoingMatch` or `KickPlayersNotInMatch` | Expected — including a player returning after a disconnect |
+| **CT team is full!** mid-match | That team already holds half of `MinimumReadyPlayers` | Expected |
+| The server misbehaves after `!map` mid-match | `!map` keeps the phase | `!mix_reset` first |
+| Menus never open, and the match stalls | `SuppressBuiltInMenus` is on with no plugin drawing them | Set it `false` and restart |
 
-## The plugin does not load at all
+---
 
-No MixScrims messages, no commands.
+## Votes
 
-1. Confirm the DLL is at `csgo/addons/swiftlys2/plugins/MixScrims/MixScrims.dll`.
-2. Confirm the .NET 10 runtime is installed — SwiftlyS2 needs it and will not load managed
-   plugins without it.
-3. Read the server console from the top. A plugin that fails to load says so at startup, and
-   the message names the cause.
+| Problem | Cause | Solution |
+|---------|-------|----------|
+| `!rtv` gives no reply | `Rtv.Enabled` is `false` | Set it `true` |
+| `!timeout` or `!surrender` gives no reply | A vote of that kind is already open, for either team | Wait for it to close |
+| **Timeout is already pending for the next round!** | A timeout is waiting for the next round | Expected |
+| **Your team has 0/3 timeouts remaining!** | The team has used its `Timeouts` | Expected |
+| A vote kick fails at once | A teammate voted No | Expected |
+| A team surrenders without a vote | It has `Surrender.AutoPassTeamSize` players or fewer | Expected, or set it `0` |
 
-## No config files were created
+---
 
-MixScrims writes `config.jsonc`, `maps.jsonc` and `discord_config.jsonc` on its first successful load.
+## Commands
 
-1. If the plugin did not load, nothing is written — fix that first.
-2. Check that the server process can write to
-   `csgo/addons/swiftlys2/configs/plugins/`. On Linux this is usually the wrong owner on the directory.
-3. Start the server fully. A map change alone does not re-run plugin load.
+| Problem | Cause | Solution |
+|---------|-------|----------|
+| An admin command is refused | Missing `managemix` | Grant it |
+| Changing `Permission` did nothing | It is not read | Use SwiftlyS2's `configs/command_overrides.jsonc` — [Commands](Commands#command-aliases) |
+| An alias change did nothing | Aliases are read at start | Restart |
+| An alias stopped working | Its command is missing from `Commands` | Add it back |
+| `!vk`, `!volcap` or `!rockthevote` is an unknown command | Its feature was off at start | Turn it on and restart |
+| `!captain` from the console does nothing | It opens a menu, so it needs a player | Use it in game |
+| Menu keys feel reversed | Since 1.12.3, menus use SwiftlyS2's keys: **Shift** up, **F** down | Rebind them — [Menus](Menus#keys) |
 
-You can also copy the example from [Configuration](Configuration#example-configjsonc) and save
-it yourself.
+---
 
-## A chat command does nothing
+## Discord and messages
 
-1. **Check the state.** Most commands only work in certain states. `!timeout` is `Match` only,
-   `!stay` and `!switch` are `PickingStartingSide` only. See [Commands](Commands).
-2. **Check the feature flag.** `!votekick`, `!invite` and `!volunteer_captain` each reply
-   "disabled" when their setting is off. `!rtv` is the one exception — with `Rtv.Enabled`
-   off it returns silently, so no reply at all is the symptom.
-3. **Check the alias.** `!vk`, `!volcap`, `!selfcapt` and `!rockthevote` are only registered
-   while their feature is on, so they read as unknown commands. `!inv` stays registered
-   regardless. The full command name always works.
-4. **Check the prefix.** Commands are typed in chat with `!`.
-5. **For admin commands, check the permission.** `sw_perms <steamid64>` should list `managemix`.
+| Problem | Cause | Solution |
+|---------|-------|----------|
+| `!invite` posts nothing | Wrong `WebhookUrl`, or the server cannot reach `discord.com`. The console logs Discord's status code | Fix the URL or the firewall |
+| Discord shows `{0}` | `{0}` works only in `Content`, `Title`, `Description`, `Footer` and each field's `Name` and `Value` | Move it |
+| The **Connect** link goes nowhere | It still reads `ip:port` | Put in your address — [Discord Invites](Discord-Invites#setup) |
+| Chat names **ExampleServer** | The shipped placeholder | Edit the translation files — [Localization](Localization#editing-messages) |
+| Messages ignore a player's own language | MixScrims uses the server's language | Expected. Set `Language` in SwiftlyS2's `configs/core.jsonc` |
+| Translation edits are gone after an update | The update replaced the files | Keep a copy and reapply it |
 
-## Players are ready but the match never starts
+---
 
-1. Compare the number of ready players against `MinimumReadyPlayers`.
-2. If `RequireAllConnectedPlayersToBeReady` is `true`, *everyone* connected must ready up —
-   including a spectator who just joined to watch.
-3. As an admin, `!forceready` readies everyone, and `!mix_start` starts the match outright.
+## Leavers
 
-Turn on `"DetailedLogging": true` to see the ready check run in the console.
-
-## Server settings do not change between states
-
-The `.cfg` files are missing or in the wrong place. All seven belong in `csgo/cfg/mixscrims/`.
-
-Test one by hand in the server console:
-
-```
-exec mixscrims/warmup.cfg
-```
-
-If that prints an error, the file is not where the server expects it. If it works but MixScrims
-still has no effect, check the console during a state change — each state execs its own file.
-
-## `!invite` posts nothing to Discord
-
-1. `EnableDiscordInvites` must be `true` in `discord_config.jsonc`.
-2. The cooldown may still be running. `DiscordInviteDelayMinutes` defaults to 5.
-3. Test the webhook URL on its own:
-
-   ```bash
-   curl -X POST -H "Content-Type: application/json" \
-     -d '{"content": "Test message"}' \
-     YOUR_WEBHOOK_URL
-   ```
-
-   No message in Discord means the URL is wrong or the webhook was deleted there. Make a new one
-   and paste it in again.
-4. The game server needs outbound internet access to reach `discord.com`.
-
-## The Discord message shows `{0}` instead of a number
-
-`{0}` is only replaced in six places: `Content`, and the embed's `Title`, `Description`,
-`Footer`, plus each field's `Name` and `Value`.
-
-Anywhere else — `WebhookUrl`, `Username`, `AvatarUrl`, `Color`, `Inline` — it is left as typed.
-
-There is no `{1}`. If you wrote one expecting a connect address, replace it with the address itself.
-
-## Leavers are never punished
-
-1. `PunishPlayerLeaves` must be `true`.
-2. **Check `Sensitivity`.** Only `0`, `1` and `2` do anything. Any other number punishes in no
-   state at all, while the feature still looks enabled. See
-   [Configuration](Configuration#leavepunishment-object).
-3. The state matters. At the default `Sensitivity` of `2`, leaving during warmup or map voting
-   is not punished.
-4. `WaitBeforePunishmentSeconds` defaults to 300 — a player who reconnects within five minutes
-   is not punished.
-5. `ServerCommand` must be a command your server actually has. The default assumes a Swiftly ban
-   plugin. Test it by hand:
-
-   ```
-   sw_ban 76561198012345678 15 "Test ban"
-   ```
-
-## Still stuck
-
-Turn on detailed logging and reproduce the problem:
-
-```jsonc
-"DetailedLogging": true
-```
-
-The console then prints each state change, ready check and vote as it happens. Turn it back off
-afterwards — it is noisy on a busy server.
+| Problem | Cause | Solution |
+|---------|-------|----------|
+| Leavers are never punished | `PunishPlayerLeaves` is `false` | Set it `true` |
+| Leavers are never punished | `PlayerLeavePunishment.Sensitivity` is not `0`, `1` or `2` | Fix it |
+| Some leavers are not punished | They left in a phase `Sensitivity` leaves out | Raise it |
+| Some leavers are not punished | They came back within `WaitBeforePunishmentSeconds`, or the server was empty by then | Expected |
+| Leavers are never banned | `ServerCommand` names a command the server does not have | Install a ban plugin, or change it. Test it in the console first |
