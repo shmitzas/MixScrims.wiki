@@ -14,15 +14,42 @@
 {
   "MapsConfig": {
     "Maps": [
-      { "Name": "Mirage", "Id": "de_mirage" },
-      { "Name": "Dust2", "Id": "de_dust2" },
-      { "Name": "Inferno", "Id": "de_inferno" },
-      { "Name": "Anubis", "Id": "de_anubis" },
-      { "Name": "Overpass", "Id": "de_overpass" },
-      { "Name": "Ancient", "Id": "de_ancient" },
-      { "Name": "Ancient Night", "Id": "de_ancient_night" },
-      { "Name": "Nuke", "Id": "de_nuke" },
-      { "Name": "Vertigo", "Id": "de_vertigo" }
+      {
+        "Name": "Mirage",
+        "Id": "de_mirage"
+      },
+      {
+        "Name": "Dust2",
+        "Id": "de_dust2"
+      },
+      {
+        "Name": "Inferno",
+        "Id": "de_inferno"
+      },
+      {
+        "Name": "Anubis",
+        "Id": "de_anubis"
+      },
+      {
+        "Name": "Overpass",
+        "Id": "de_overpass"
+      },
+      {
+        "Name": "Ancient",
+        "Id": "de_ancient"
+      },
+      {
+        "Name": "Ancient Night",
+        "Id": "de_ancient_night"
+      },
+      {
+        "Name": "Nuke",
+        "Id": "de_nuke"
+      },
+      {
+        "Name": "Vertigo",
+        "Id": "de_vertigo"
+      }
     ]
   }
 }
@@ -43,9 +70,18 @@ An `Id` of digits, with or without `ws:`, loads from the Workshop; anything else
 {
   "MapsConfig": {
     "Maps": [
-      { "Name": "Mirage", "Id": "de_mirage" },
-      // { "Name": "Vertigo", "Id": "de_vertigo" },
-      { "Name": "Cache", "Id": "3070596702" }
+      {
+        "Name": "Mirage",
+        "Id": "de_mirage"
+      },
+      // {
+      //   "Name": "Vertigo",
+      //   "Id": "de_vertigo"
+      // },
+      {
+        "Name": "Cache",
+        "Id": "3070596702"
+      }
     ]
   }
 }

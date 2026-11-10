@@ -37,8 +37,16 @@ To ping a role, put `<@&ROLE_ID>` in `Content`. With Discord's Developer Mode on
           "Footer": "React quickly - match starts when we have enough players!",
           "Color": "29F24B",
           "Fields": [
-            { "Name": ":bar_chart: Status", "Value": "**{0}** player(s) needed", "Inline": true },
-            { "Name": ":satellite: Connect", "Value": "[Click here to connect](steam://run/730//+connect ip:port)", "Inline": true }
+            {
+              "Name": ":bar_chart: Status",
+              "Value": "**{0}** player(s) needed",
+              "Inline": true
+            },
+            {
+              "Name": ":satellite: Connect",
+              "Value": "[Click here to connect](steam://run/730//+connect ip:port)",
+              "Inline": true
+            }
           ]
         }
       }

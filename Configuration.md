@@ -99,25 +99,82 @@ The server cvars for each phase are in `csgo/cfg/mixscrims/` — [Match Flow](Ma
       "WaitBeforePunishmentSeconds": 300
     },
     "Commands": {
-      "mix_reset":         { "Permission": "managemix", "Aliases": [ "reset" ] },
-      "mix_start":         { "Permission": "managemix", "Aliases": [ "start" ] },
-      "forceready":        { "Permission": "managemix", "Aliases": [ "fr" ] },
-      "forceunready":      { "Permission": "managemix", "Aliases": [ "fur" ] },
-      "captain":           { "Permission": "managemix", "Aliases": [ "cap", "capt" ] },
-      "map":               { "Permission": "managemix", "Aliases": [ "changemap" ] },
-      "maps":              { "Permission": "managemix", "Aliases": [ "maplist" ] },
-      "maplist_all":       { "Permission": "managemix", "Aliases": [ "allmaps", "maps_all" ] },
-      "ready":             { "Permission": "", "Aliases": [ "r" ] },
-      "unready":           { "Permission": "", "Aliases": [ "u", "ur" ] },
-      "revote":            { "Permission": "", "Aliases": [ "rv" ] },
-      "rtv":               { "Permission": "", "Aliases": [ "rockthevote" ] },
-      "timeout":           { "Permission": "", "Aliases": [ "pause" ] },
-      "surrender":         { "Permission": "", "Aliases": [ "gg" ] },
-      "invite":            { "Permission": "", "Aliases": [ "inv" ] },
-      "stay":              { "Permission": "", "Aliases": [ "st" ] },
-      "switch":            { "Permission": "", "Aliases": [ "swap" ] },
-      "volunteer_captain": { "Permission": "", "Aliases": [ "volcap", "selfcapt" ] },
-      "votekick":          { "Permission": "", "Aliases": [ "vk" ] }
+      "mix_reset": {
+        "Permission": "managemix",
+        "Aliases": [ "reset" ]
+      },
+      "mix_start": {
+        "Permission": "managemix",
+        "Aliases": [ "start" ]
+      },
+      "forceready": {
+        "Permission": "managemix",
+        "Aliases": [ "fr" ]
+      },
+      "forceunready": {
+        "Permission": "managemix",
+        "Aliases": [ "fur" ]
+      },
+      "captain": {
+        "Permission": "managemix",
+        "Aliases": [ "cap", "capt" ]
+      },
+      "map": {
+        "Permission": "managemix",
+        "Aliases": [ "changemap" ]
+      },
+      "maps": {
+        "Permission": "managemix",
+        "Aliases": [ "maplist" ]
+      },
+      "maplist_all": {
+        "Permission": "managemix",
+        "Aliases": [ "allmaps", "maps_all" ]
+      },
+      "ready": {
+        "Permission": "",
+        "Aliases": [ "r" ]
+      },
+      "unready": {
+        "Permission": "",
+        "Aliases": [ "u", "ur" ]
+      },
+      "revote": {
+        "Permission": "",
+        "Aliases": [ "rv" ]
+      },
+      "rtv": {
+        "Permission": "",
+        "Aliases": [ "rockthevote" ]
+      },
+      "timeout": {
+        "Permission": "",
+        "Aliases": [ "pause" ]
+      },
+      "surrender": {
+        "Permission": "",
+        "Aliases": [ "gg" ]
+      },
+      "invite": {
+        "Permission": "",
+        "Aliases": [ "inv" ]
+      },
+      "stay": {
+        "Permission": "",
+        "Aliases": [ "st" ]
+      },
+      "switch": {
+        "Permission": "",
+        "Aliases": [ "swap" ]
+      },
+      "volunteer_captain": {
+        "Permission": "",
+        "Aliases": [ "volcap", "selfcapt" ]
+      },
+      "votekick": {
+        "Permission": "",
+        "Aliases": [ "vk" ]
+      }
     }
   }
 }

@@ -53,7 +53,10 @@ The `Commands` section of [`config.jsonc`](Configuration#commands) holds each co
 {
   "MixScrims": {
     "Commands": {
-      "ready": { "Permission": "", "Aliases": [ "r", "rdy" ] }
+      "ready": {
+        "Permission": "",
+        "Aliases": [ "r", "rdy" ]
+      }
     }
   }
 }
