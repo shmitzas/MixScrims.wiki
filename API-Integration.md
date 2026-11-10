@@ -1,311 +1,193 @@
-Why the MixScrims API is shaped the way it is — what the shared interface promises,
-where authority sits, and the reasoning behind suppression, the drivers and the thread rules.
-Read it once before you build against the API.
+# API Integration
 
-| Page | Answers |
-|---|---|
-| [API Reference](API-Reference) | *What* every member is — signatures, payloads, guards, return values |
-| [Controlling Match Flow](Controlling-Match-Flow) | *How* your plugin drives votes, picks and sides, and reads the result back |
-| [Replacing the Built-in UI](Replacing-The-Built-In-UI) | *How* your plugin renders the prompts once MixScrims' own are suppressed |
-| [Events](Events) | Per-event semantics, ordering and snapshot pairings |
-
-- [Where authority sits](#where-authority-sits)
-- [Acquire the contract safely](#acquire-the-contract-safely)
-- [Return values](#return-values)
-- [Held decisions](#held-decisions)
-- [Thread affinity](#thread-affinity)
-- [Event replay](#event-replay)
-- [Bots and SteamID 0](#bots-and-steamid-0)
-- [Suppression](#suppression)
-- [Player-initiated commands](#player-initiated-commands)
-- [Glossary](#glossary)
+How to build a plugin that reads or drives MixScrims. Shared-interface key: `MixScrims.API`. Every member is in the [API Reference](API-Reference).
 
 ---
 
-## Where authority sits
+## 1. Reference the contract
 
-The phase machine, the tallies, the eligible voters, who picks next, when a phase ends —
-all of it stays inside MixScrims. You observe it, ask it to change, and draw it.
-
-The surface is therefore mostly reads with a few guarded writes.
-Wherever you might reimplement a rule, you are handed the entry point the built-in menu uses,
-so the rule exists once.
-
-Members are added, never changed or removed. What happens *inside* a member is a weaker
-promise — thread rules especially.
-
-## Acquire the contract safely
-
-Two failure modes, both silent: a contract DLL you shipped yourself, and a contract DLL
-that is not there at all. The second takes every plugin on the server down.
-
-**A copied contract DLL is a different type.** .NET identifies a type by its assembly,
-so shipping your own `MixScrims.Contract.dll` beside your plugin gives you a second
-`IMixScrims` that the lookup will never match. No error, no log line — your plugin behaves
-exactly as if MixScrims were not installed.
-
-**A missing contract throws at your caller, not inside your `try`.** The CLR resolves a
-method's type references while JIT-compiling it, before the body runs and therefore before any
-`try` block in it exists. If the assembly is absent, the exception lands in whoever called your
-acquire method and escapes your `catch`.
-
-Three rules follow:
-
-- The probe that asks whether the interface is registered must not name the contract type —
-  not even to null a field of that type, because reading or writing a field resolves it.
-- A method that does name the type carries `[MethodImpl(MethodImplOptions.NoInlining)]`
-  whenever a method that runs regardless of availability calls it, so the JIT cannot lift the
-  type reference up into that caller.
-- Every later method that mentions the type — a null check included — gates on a plain `bool`
-  set once.
-
-An event handler needs no attribute of its own. It is reached only as a delegate built inside
-the gated region, and a delegate target is never inlined into the method that creates it.
-
-None of this is specific to MixScrims. It applies to any soft dependency whose assembly may
-legitimately be absent.
-
-### Reference the contract
-
-Compile-time only, so nothing lands in your `publish/` output.
-With the contract project in your solution:
+`MixScrims.Contract.dll` ships in the release under `resources/exports/`.
 
 ```xml
-<ItemGroup>
-  <ProjectReference Include="..\MixScrims.Contract\MixScrims.Contract.csproj"
-                    ExcludeAssets="runtime">
-    <Private>false</Private>
-  </ProjectReference>
-</ItemGroup>
+<Reference Include="MixScrims.Contract">
+  <HintPath>path\to\MixScrims.Contract.dll</HintPath>
+  <Private>false</Private>
+</Reference>
 ```
 
-With only the shipped DLL, copied
-from `csgo/addons/swiftlys2/plugins/MixScrims/resources/exports/`:
+`Private="false"` is required. A second copy of the contract is a second `IMixScrims` type, and the lookup never matches it — with no error. Check `MixScrims.Contract.dll` is not in your build output.
 
-```xml
-<ItemGroup>
-  <Reference Include="MixScrims.Contract">
-    <HintPath>$(MSBuildThisFileDirectory)MixScrims.Contract.dll</HintPath>
-    <ExcludeAssets>runtime</ExcludeAssets>
-    <Private>false</Private>
-  </Reference>
-</ItemGroup>
-```
+---
 
-Either way, verify `MixScrims.Contract.dll` is **absent** from your build output.
+## 2. Isolate the contract types
 
-### The acquire pattern
+Your plugin must load on a server without MixScrims. The CLR resolves the types a method names when it compiles that method, so a missing contract throws in the **caller's** frame, where a `try`/`catch` inside the method never sees it.
+
+1. Only one file names a `MixScrims.Contract` type. Make it a `partial` of your plugin class.
+2. Every method in that file that touches a contract type is `[MethodImpl(MethodImplOptions.NoInlining)]` — except event handlers, which are only ever reached as delegates.
+3. The field holding the API is typed `object?`. Everywhere else reads a plain `bool`.
+4. The `try`/`catch` goes at the call site.
+
+---
+
+## 3. Acquire the API
+
+Not in `Load` — the shared interface is not ready there.
 
 ```csharp
-using System;
-using System.IO;
-using System.Runtime.CompilerServices;
-using Microsoft.Extensions.Logging;
-using MixScrims.Contract;
-using SwiftlyS2.Shared;
-using SwiftlyS2.Shared.Plugins;
+private bool _mixAvailable;
 
-[PluginMetadata(
-    Id = "MyPlugin",
-    Version = "1.0.0",
-    Name = "MyPlugin",
-    Author = "you",
-    Description = "Drives MixScrims."
-)]
-public sealed class MyPlugin : BasePlugin
+public override void UseSharedInterface(IInterfaceManager im) => Acquire(im);
+public override void OnSharedInterfaceInjected(IInterfaceManager im) => Acquire(im);
+
+private void Acquire(IInterfaceManager im)
 {
-    private const string MixScrimsKey = "MixScrims.API";
-
-    private IMixScrims? _mixScrims;
-    private volatile bool _mixScrimsAvailable;   // gate on this, never on the field
-
-    public MyPlugin(ISwiftlyCore core) : base(core) { }
-
-    public override void ConfigureSharedInterface(IInterfaceManager im) { }
-
-    // Cold boot.
-    public override void UseSharedInterface(IInterfaceManager im) => Acquire(im);
-
-    // Hot reload, or MixScrims loading after you.
-    public override void OnSharedInterfaceInjected(IInterfaceManager im) => Acquire(im);
-
-    public override void Load(bool hotReload)
+    try
     {
-        // Names no contract type: on a hot reload the fields are still stale here.
+        _mixAvailable = im.HasSharedInterface("MixScrims.API") && AcquireMix(im);
     }
-
-    public override void OnAllPluginsLoaded()
+    catch (Exception ex)
     {
-        if (!_mixScrimsAvailable)
-        {
-            Core.Logger.LogWarning("MixScrims.API unavailable - this plugin will do nothing.");
-            return;
-        }
-
-        WireUp();
+        _mixAvailable = false;
+        Core.Logger.LogDebug(ex, "MyPlugin: the MixScrims contract could not be loaded.");
     }
-
-    public override void Unload()
-    {
-        if (_mixScrimsAvailable) Unwire();
-    }
-
-    // The probe: names no contract type, so it JITs with MixScrims absent.
-    private void Acquire(IInterfaceManager im)
-    {
-        bool registered;
-        try { registered = im.HasSharedInterface(MixScrimsKey); }
-        catch (Exception ex)
-        {
-            _mixScrimsAvailable = false;
-            Core.Logger.LogWarning("HasSharedInterface threw: {Message}", ex.Message);
-            return;
-        }
-
-        try
-        {
-            if (registered) AcquireInner(im);
-            else ClearInner();
-        }
-        catch (Exception ex) when (ex is FileNotFoundException
-                                      or TypeLoadException
-                                      or BadImageFormatException)
-        {
-            _mixScrimsAvailable = false;
-            Core.Logger.LogWarning("MixScrims.Contract is not loadable: {Message}", ex.Message);
-        }
-    }
-
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private void AcquireInner(IInterfaceManager im)
-    {
-        im.TryGetSharedInterface<IMixScrims>(MixScrimsKey, out var api);
-        _mixScrims = api;
-        _mixScrimsAvailable = api != null;
-    }
-
-    // Nulling the field resolves the field's type, so this cannot sit in Acquire either.
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private void ClearInner()
-    {
-        _mixScrims = null;
-        _mixScrimsAvailable = false;
-    }
-
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private void WireUp() => _mixScrims!.MatchStateChanged += OnMatchStateChanged;
-
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private void Unwire() => _mixScrims!.MatchStateChanged -= OnMatchStateChanged;
-
-    // Reached only as a delegate built in WireUp, so it needs no attribute of its own.
-    private void OnMatchStateChanged(MatchState oldState, MatchState newState)
-        => Core.Logger.LogInformation("{Old} -> {New}", oldState, newState);
 }
 ```
 
-Availability is settled in `OnAllPluginsLoaded`, not `Load` — during `Load` the fields are
-still stale on a hot reload. `IMixScrims` implements `IDisposable`, but MixScrims owns the
-instance and disposes it; drop your reference and nothing more.
+Both overrides, because the handshake re-runs on every plugin load and unload. `HasSharedInterface` names no contract type, so a server without MixScrims never compiles `AcquireMix` at all.
 
-## Return values
+In the bridge file:
 
-A driver returns `void`. Success is decided by a pipeline that has not finished running
-when the call returns, so the matching event is the confirmation — which is what you would rely
-on anyway if your plugin attached mid-match.
+```csharp
+public partial class MyPlugin
+{
+    private object? _mix;   // IMixScrims
 
-`AddPlayerToPicked*Players` does not overlap with the pick driver: it appends to a list
-and stops. Use it to seed a roster decided elsewhere, not to make a pick.
+    private IMixScrims Mix => (IMixScrims)_mix!;
 
-## Held decisions
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private bool AcquireMix(IInterfaceManager im)
+    {
+        im.TryGetSharedInterface<IMixScrims>("MixScrims.API", out var api);
+        _mix = api;
+        return api is not null;
+    }
+}
+```
 
-[The hold flag](API-Reference#setphaseprogressionheld--isphaseprogressionheld) names four
-specific decisions; everything else MixScrims does during a phase carries on. Two consequences:
+Assign on every call, a miss included: a reference kept from before a reload points at a disposed instance.
 
-- `!rtv` and map voting look like progression and are not, because in both a *player* decides.
-- Three of the four raise no event — a decision MixScrims declines to take announces nothing.
-  Read state instead.
+A MixScrims older than your contract has the interface but not its newest members, and calling a missing one throws in your caller. When you need a recent member, check for it first:
 
-## Thread affinity
-
-CS2 natives are not thread-safe, and an off-thread call kills the server process rather
-than failing in a way a `catch` can see — the rule, the per-member table and the four members
-that must **not** be marshalled are in
-[API Reference — Thread affinity](API-Reference#thread-affinity).
-
-Calls often arrive from elsewhere: an HTTP continuation, a `Task.Run` body, a Discord gateway
-event, an RCON reply. So does a click in the obsolete classic SwiftlyS2 menu, because
-`Core.MenusAPI` dispatches it through `Task.Run`. A `Core.Menu` or CustomHUD click is the
-opposite — inline on the game thread, until the handler's first `await`.
-
-## Event replay
-
-Events are not replayed. Load late, hot-reload or reconnect and whatever already happened is
-gone. Every event instead has a matching [snapshot query](API-Reference#snapshot-queries)
-reporting the same thing as current state. Those return zero or empty outside their own phase,
-so hydration can read everything unconditionally.
-
-The three menu-request events have no pair: they are transient asks rather than state,
-and the player can retype the command.
-
-MixScrims does **not** unsubscribe your handlers on unload.
-The framework exposes no way to track subscription ownership across plugin boundaries,
-so that obligation stays yours.
-
-## Bots and SteamID 0
-
-Every bot reports SteamID `0` — indistinguishable from each other, and from a player
-whose authentication has not finished. MixScrims lets bots be picked and a `TestMode` lobby is
-mostly bots, so this reaches the pick path directly.
-
-The pick path therefore has a slot-keyed pair alongside the SteamID one,
-and `GetUnpickedPlayers()` filters bots out rather than returning identical zeroes.
-Read `pickedSteamId == 0` on `PlayerPickedForTeam` as "the pool changed, re-read it", not
-as an identity.
-
-Captains stay SteamID-keyed, because MixScrims prefers humans when drawing one.
-A bot that does hold the slot picks automatically, with no menu at all.
-
-## Suppression
-
-Suppression is off by default. With a consumer attached it is the point; without one,
-players stare at phases they cannot answer and the match stalls.
-The config flags exist for servers whose interface is a dashboard or a Discord lobby.
-
-A runtime override outlives a `config.jsonc` reload, so an admin editing an unrelated setting
-cannot pull the UI out from under an attached consumer — see
-[Presentation suppression](API-Reference#presentation-suppression). Restoring it in your own
-`Unload` is the matching obligation.
-
-## Player-initiated commands
-
-`!captain`, `!volunteer_captain` and `!revote` start with a player typing rather than
-with a phase transition, and MixScrims owns argument parsing, state validation and —
-for `!captain` — the permission gate.
-
-Each runs its full validation chain and then raises a request event where it would have opened
-a menu. Their arg-less form is accepted only in this mode, because only a consumer-rendered
-picker can ask for the side afterwards.
-
-So those three events do nothing with suppression off, and those three commands do nothing
-with suppression on and nobody listening.
-
-## Glossary
-
-- **Driver** — a `void` member that runs the same internal handler a built-in menu button does.
-- **Snapshot query** — a read that reports as current state what an event reported as a change.
-- **Hydration** — rebuilding your own state from snapshot queries on attach, because the events
-  that already fired are not replayed.
-- **Picked roster** — the working list a captain's picks append to during `PickingTeam`.
-- **Playing roster** — the list the match actually runs on, copied from the picked roster
-  when team picking is finalized.
-- **Suppression** — a switch that skips MixScrims' own menu or center-HTML call at each of its
-  sites, changing no match logic.
-- **Held decision** — one of the four transitions `SetPhaseProgressionHeld(true)` stops
-  MixScrims taking, leaving it to the consumer.
+```csharp
+[MethodImpl(MethodImplOptions.NoInlining)]
+private static bool MixHas(params string[] members)
+    => members.All(name => typeof(IMixScrims).GetMember(name).Length > 0);
+```
 
 ---
 
-See also: [API Reference](API-Reference) · [Controlling Match Flow](Controlling-Match-Flow) ·
-[Replacing the Built-in UI](Replacing-The-Built-In-UI) · [Events](Events) ·
-[Match Flow](Match-Flow) · [Configuration](Configuration)
+## 4. Subscribe and catch up
+
+Subscribe from `OnAllPluginsLoaded`, which runs once availability has settled, and unsubscribe in `Unload`.
+
+```csharp
+public override void OnAllPluginsLoaded()
+{
+    if (!_mixAvailable)
+    {
+        Core.Logger.LogWarning("MyPlugin: MixScrims is not installed, so this plugin is idle.");
+        return;
+    }
+
+    SubscribeMix();
+}
+
+public override void Unload()
+{
+    if (_mixAvailable) UnsubscribeMix();
+}
+```
+
+In the bridge file, handlers included:
+
+```csharp
+[MethodImpl(MethodImplOptions.NoInlining)]
+private void SubscribeMix()
+{
+    Mix.MatchStateChanged += OnMatchStateChanged;
+    Mix.MatchEnded += OnMatchEnded;
+    ApplyState(Mix.GetCurrentMatchState());   // events are not replayed
+}
+
+[MethodImpl(MethodImplOptions.NoInlining)]
+private void UnsubscribeMix()
+{
+    Mix.MatchStateChanged -= OnMatchStateChanged;
+    Mix.MatchEnded -= OnMatchEnded;
+}
+
+private void OnMatchStateChanged(MatchState from, MatchState to) => ApplyState(to);
+private void OnMatchEnded(Team winner, int ctScore, int tScore) { }
+private void ApplyState(MatchState state) { }
+```
+
+A plugin loaded mid-match has missed every earlier event, so it reads the current state once subscribed. Every event has a member that reports the same thing — [API Reference](API-Reference#events).
+
+---
+
+## 5. Call on the game thread
+
+Most members need the game thread, and events can arrive off it — [Thread affinity](API-Reference#thread-affinity).
+
+```csharp
+private void RunOnGameThread(Action action)
+{
+    if (Core.IsGameThread) action();
+    else Core.Scheduler.NextTick(action);
+}
+```
+
+Wrap every call into MixScrims from a timer, task, HTTP reply or chat command, and every handler that opens a menu or touches a player. Carry SteamIDs or slots across the hop, never an `IPlayer`.
+
+---
+
+## 6. Drive the match
+
+Drivers act as a player clicking a built-in menu, and report through events, not return values — [Drivers](API-Reference#drivers).
+
+A vote for the next map during the match, loaded when it ends. In the bridge file, with `OnMapVotingEnded` subscribed like the handlers above:
+
+```csharp
+private string? _nextMap;
+
+[MethodImpl(MethodImplOptions.NoInlining)]
+private void StartNextMapVote() => Mix.StartDeferredMapVote(30);
+
+private void OnMapVotingEnded(string winner, int votes) => _nextMap = winner;
+
+private void OnMatchEnded(Team winner, int ctScore, int tScore)
+{
+    if (_nextMap is not null) Mix.ChangeMapAfterMatch(_nextMap);
+}
+```
+
+A deferred vote changes no state and loads nothing, and `ChangeMapAfterMatch` takes the place of MixScrims's own post-match reload.
+
+To own a transition MixScrims would otherwise make, hold phase progression — [Flow control](API-Reference#flow-control). While held, every one of its decisions is yours.
+
+---
+
+## Checklist
+
+- [ ] `MixScrims.Contract.dll` is referenced with `Private="false"` and is not in the build output
+- [ ] Only one file names a contract type, and its methods are `NoInlining`
+- [ ] The API is acquired in both `UseSharedInterface` and `OnSharedInterfaceInjected`, never in `Load`
+- [ ] Every acquire assigns the field, a miss included
+- [ ] Newer members are checked for before use
+- [ ] Handlers are subscribed in `OnAllPluginsLoaded` and removed in `Unload`
+- [ ] The current state is read on attach
+- [ ] Calls into MixScrims, and handlers that touch the game, run on the game thread
+- [ ] No `IPlayer` is kept past its tick
+- [ ] A driver's result is read from its event
+- [ ] A held phase progression and any suppression are released in `Unload`
