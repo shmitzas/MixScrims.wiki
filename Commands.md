@@ -1,124 +1,70 @@
-All commands support customizable aliases defined in configuration.
+# Commands
 
-## Player Commands
+Chat: `!ready` (or `/ready`, silent). Console: `sw_ready`.
 
-| Command | Aliases | When available | What it does |
-|---------|---------|----------------|--------------|
-| `!ready` | `!r` | Warmup, MapChosen | Mark yourself as ready |
-| `!unready` | `!u`, `!ur` | Warmup, MapChosen | Remove your ready status |
-| `!revote` | `!rv` | While a map vote is open | Change your map vote |
-| `!rtv` | `!rockthevote` | Warmup | Start the map vote early — see [Rock the vote](#rock-the-vote) |
-| `!timeout` | `!pause` | Match | Vote for a team timeout (needs team size − 1 Yes votes) |
-| `!surrender` | `!gg` | Match, KnifeRound | Vote to surrender — every teammate must vote Yes |
-| `!votekick <name>` | `!vk` | Match | Vote to kick a teammate — see [Vote kick](#vote-kick) |
-| `!invite` | `!inv` | Any state | Ask for more players through Discord |
-| `!volunteer_captain <t/ct>` | `!volcap`, `!selfcapt` | Warmup, MapLoading, MapChosen | Volunteer as captain for that team |
-| `!stay` | `!st` | PickingStartingSide | Keep sides after the knife round (captain only) |
-| `!switch` | `!swap` | PickingStartingSide | Swap sides after the knife round (captain only) |
+A command typed in the wrong phase answers **can't be used at this moment** — [Match Flow](Match-Flow#phases).
 
-Four of these are off unless you enable them. `!rtv` needs `Rtv.Enabled`, `!votekick` needs
-`VoteKick.Enabled`, `!invite` needs `EnableDiscordInvites`, and `!volunteer_captain` needs
-`AllowVolunteerCaptains` with `DisableCaptains` off.
+---
 
-While a feature is off, alias registration is skipped for three of the four: `rtv`, `votekick`
-and `volunteer_captain`. Their aliases are then unknown commands and only the full name is
-typeable — `!rtv` does nothing at all, while `!votekick` and `!volunteer_captain` answer that
-the feature is disabled.
+## Player commands
 
-`!invite` is the exception. Its aliases are registered regardless of `EnableDiscordInvites`, so
-`!inv` keeps working and answers that invites are disabled.
+| Command | Aliases | Description |
+|---------|---------|-------------|
+| `!ready` | `!r` | Mark yourself ready, in warmup and the second ready-up |
+| `!unready` | `!u`, `!ur` | Take your ready mark back |
+| `!invite` | `!inv` | Ask for players on Discord — [Discord Invites](Discord-Invites) |
+| `!rtv` | `!rockthevote` | Vote to restart the map vote, in warmup. Off by default — [Votes](Votes#rock-the-vote) |
+| `!revote` | `!rv` | Reopen the map vote menu |
+| `!volunteer_captain <t\|ct>` | `!volcap`, `!selfcapt` | Take that team's captain slot while it is free, before team picking. Off by default — `AllowVolunteerCaptains` |
+| `!stay` | `!st` | After the knife round, keep the sides. Winning captain only |
+| `!switch` | `!swap` | After the knife round, swap the sides. Winning captain only |
+| `!timeout` | `!pause` | Ask your team for a timeout, in the match — [Votes](Votes#timeout) |
+| `!surrender` | `!gg` | Ask your team to surrender, in the knife round or match — [Votes](Votes#surrender) |
+| `!votekick <player>` | `!vk` | Ask your team to kick a teammate, in the match — [Votes](Votes#vote-kick) |
 
-### Rock the vote
+With `DisableCaptains`, `!stay` and `!switch` are the winning team's votes.
 
-`!rtv` passes once enough players have voted Yes. The threshold is:
+---
 
-```
-max(Rtv.MinimumVotesRequired, ceil(humans × Rtv.VoteThresholdRatio))
-```
+## Admin commands
 
-`humans` counts connected non-bot players. Nothing is counted at all until at least
-`Rtv.MinimumPlayersRequired` humans are connected.
+Permission: `managemix`.
 
-With the defaults (`MinimumPlayersRequired: 1`, `MinimumVotesRequired: 1`,
-`VoteThresholdRatio: 0.5`) five humans need 3 votes, six humans need 3, seven need 4.
+| Command | Aliases | Description |
+|---------|---------|-------------|
+| `!mix_reset` | `!reset` | Back to warmup, clearing captains, teams and votes. Any phase |
+| `!mix_start` | `!start` | Start the match now on the current teams: no map vote, picking or knife round. Warmup and the second ready-up |
+| `!forceready` | `!fr` | Mark everyone ready. Warmup and the second ready-up |
+| `!forceunready` | `!fur` | Clear everyone's ready mark |
+| `!captain <t\|ct>` | `!cap`, `!capt` | Choose that team's captain from a menu, before team picking. Not from the console |
+| `!map <map>` | `!changemap` | Load a map from the pool, by `Name` or `Id`, in 5 s — [Maps](Maps#admin-commands) |
+| `!maps` | `!maplist` | List the maps the next vote offers |
+| `!maplist_all` | `!allmaps`, `!maps_all` | List the whole pool |
 
-### Vote kick
+`!mix_start`, `!forceready` and `!forceunready` refuse with fewer than `MinimumReadyPlayers` connected, unless `AdminCommandsBypassPlayerLimit` is on.
 
-By default `!votekick` is a **team** vote during `Match`: every other teammate except the target
-must vote Yes, and one No fails it immediately.
+---
 
-A consumer plugin can call `SetServerWideVoteKick(true)` to make it a server-wide vote instead,
-usable in every state except `MapLoading`, `MapChosen`, `Reset` and `Ended`. See
-[API Reference](API-Reference#server-wide-vote-kick).
+## Command aliases
 
-## Admin Commands
-
-**Permission required:** `managemix`
-
-| Command | Aliases | When available | What it does |
-|---------|---------|----------------|--------------|
-| `!mix_reset` | `!reset` | Any state | Reset the match to warmup and clear all state |
-| `!mix_start` | `!start` | Warmup, MapChosen, MapLoading | Start the match, bypassing ready checks |
-| `!forceready` | `!fr` | Warmup, MapChosen | Mark all players as ready |
-| `!forceunready` | `!fur` | Warmup, MapChosen | Mark all players as unready |
-| `!captain <t/ct>` | `!cap`, `!capt` | Warmup, MapLoading, MapChosen | Open the captain picker for that team |
-| `!map <mapname>` | `!changemap` | Any state | Change to a specific map immediately |
-| `!maps` | `!maplist` | Any state | Show voteable maps (excludes recently played) |
-| `!maplist_all` | `!allmaps`, `!maps_all` | Any state | Show all configured maps |
-
-## Bare (arg-less) captain commands
-
-`!captain` and `!volunteer_captain` normally require a `<t/ct>` team argument, and omitting it
-prints the usage message. That is unchanged for standard servers.
-
-When a consumer plugin has enabled **built-in menu suppression** (`SuppressBuiltInMenus` config
-flag, or `IMixScrims.SetBuiltInMenusSuppressed(true)` at runtime), both commands additionally
-accept the **bare form**:
-
-| Typed | Behaviour under suppression |
-|-------|-----------------------------|
-| `!captain ct` | Raises `CaptainMenuRequested(adminSteamId, Team.CT)` |
-| `!captain` | Raises `CaptainMenuRequested(adminSteamId, null)` — the consumer's picker chooses the team too |
-| `!volunteer_captain t` | Raises `VolunteerCaptainMenuRequested(playerSteamId, Team.T)` |
-| `!volunteer_captain` | Raises `VolunteerCaptainMenuRequested(playerSteamId, null)` |
-
-Under suppression the commands **announce** the request rather than acting on it — the consumer
-plugin renders the picker and completes the flow through the API.
-
-Every normal check still runs first, so a player who could not use the command before cannot
-trigger the event now:
-
-- the `managemix` permission gate on `!captain`
-- the `DisableCaptains` check
-- the Warmup / MapLoading / MapChosen state check
-
-If suppression is enabled with no consumer plugin subscribed, both commands do nothing — the
-same as map voting, team picking and side selection already do under suppression. See
-[Events — Menu requests](Events#menu-requests) and
-[API Reference — Match flow drivers](API-Reference#match-flow-drivers).
-
-## Customizing Commands
-
-Edit `config.jsonc` to change which aliases trigger a command:
+The `Commands` section of [`config.jsonc`](Configuration#commands) holds each command's aliases. **Restart after editing.**
 
 ```jsonc
-"Commands": {
-  "ready": {
-    "Permission": "",
-    "Aliases": ["r", "rdy"]
-  },
-  "mix_reset": {
-    "Permission": "managemix",
-    "Aliases": ["reset"]
+{
+  "MixScrims": {
+    "Commands": {
+      "ready": { "Permission": "", "Aliases": [ "r", "rdy" ] }
+    }
   }
 }
 ```
 
-**`Permission` is not currently honoured.** Only `Aliases` is read from this file. Each command's
-permission is fixed in the plugin source, so editing `Permission` here changes nothing — use the
-values in the Admin Commands table above.
+Adds `!rdy` beside `!r`. Edit the entry in your file rather than pasting this over the section: a command missing from `Commands` keeps its name but loses its aliases.
 
-The primary command name itself cannot be changed from config either. Renaming a key here only
-breaks the alias lookup for that command.
+| To | Do |
+|----|----|
+| Change aliases | Edit `Aliases`. `[]` = none |
+| Change a permission | Map the command, such as `sw_mix_reset`, to a new permission in SwiftlyS2's `configs/command_overrides.jsonc`. `Permission` here is not read |
 
-Alias changes take effect on plugin reload, not on config save.
+- Command names themselves cannot change.
+- `!rtv`, `!votekick` and `!volunteer_captain` get their aliases only if their feature is on at start.
