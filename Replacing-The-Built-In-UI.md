@@ -4,6 +4,8 @@ How to draw MixScrims's menus and centre messages in your own plugin — a Panor
 
 MixScrims keeps the match logic. Your plugin draws, and every button it draws ends in a [driver](API-Reference#drivers).
 
+To keep MixScrims's menus and only change how they look, write a menu renderer instead — [Menus](Menus#for-plugin-authors). That is also the only way to draw `!mix`'s **Match control**, which opens nothing while menus are suppressed.
+
 ---
 
 ## 1. Turn the built-in UI off
@@ -21,7 +23,7 @@ With menus suppressed, `!captain`, `!volunteer_captain` and `!revote` raise a `�
 
 ## 2. Draw every surface
 
-A menu you leave out stalls its phase.
+A menu you leave out stalls its phase until its timer runs out, leaving players only their chat commands — [Without a menu](Troubleshooting#without-a-menu).
 
 | Surface | Open on | For | Close on | Driver |
 |---------|---------|-----|----------|--------|
@@ -53,7 +55,7 @@ A menu you leave out stalls its phase.
 | On a `null` side, ask for one before anything else | It is the bare `!captain` or `!volunteer_captain` |
 | Offer every connected player as a captain except the current two | That is all `!captain` excludes; readiness does not count |
 | Also close vote menus when the state leaves `Match` | `!mix_reset` ends a vote without its result event |
-| Count the timeout ballot yourself, from `TimeoutVoteCast` | No member reports it |
+| Read the timeout ballot from `GetTimeoutVoteTally()` | Bots' Yes votes count but raise no `TimeoutVoteCast`, so counting the events comes up short |
 | Fill a vote kick bar on `Yes / Eligible` | Server-wide, `Eligible` is the Yes votes needed and `Cast` can pass it |
 | Rebuild an open pick menu and map tally a tick after a player leaves | MixScrims drops the leaver from both without an event |
 | Show a team's ballot and tally to that team only | The built-in timeout, surrender and team vote kick tallies go to that team only |

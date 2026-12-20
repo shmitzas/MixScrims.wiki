@@ -37,7 +37,8 @@
 |---------|-------|----------|
 | **No maps found!** at the map vote, then nothing happens | No map left to offer: all were played within `DisallowVotePreviousMaps`, or `maps.jsonc` is empty | Add maps or lower `DisallowVotePreviousMaps`, then `!mix_reset` |
 | The vote never offers the map just played | `DisallowVotePreviousMaps`. `0` still leaves out the last map | Expected — [Maps](Maps#map-vote) |
-| A blank button in the map vote | A map entry has an `Id` but no `Name` | Give it a `Name` |
+| A map vote button shows an id, such as `de_nuke` or `3070596702` | Its `maps.jsonc` entry has an `Id` but no `Name` | Give it a `Name` |
+| A blank button in the map vote | Its `maps.jsonc` entry has neither `Name` nor `Id` | Fix or remove it. The console reports such entries at start |
 | **Critical error - Captains cannot be assigned** | Fewer than two players to draw captains from | Expected on an empty server |
 | Team picking resets to warmup | A captain left, with `ResetOnCaptainLeave` on | Expected, or set it `false` |
 | A captain holds up team picking | `PickTimeoutSeconds` is `0` | Set it |
@@ -48,6 +49,19 @@
 | **CT team is full!** mid-match | That team already holds half of `MinimumReadyPlayers` | Expected |
 | The server misbehaves after `!map` mid-match | `!map` keeps the phase | `!mix_reset` first |
 | Menus never open, and the match stalls | `SuppressBuiltInMenus` is on with no plugin drawing them | Set it `false` and restart |
+| A menu never opens, and the console says it `requested renderer '…', which is not registered` | `configs/menus/menus.jsonc` sends that menu to a renderer no installed plugin provides | Remove that `"Renderer"`, or install the plugin. Until then the match goes on without the menu — [Without a menu](#without-a-menu) |
+
+### Without a menu
+
+When a menu cannot open, its phase still ends:
+
+| Menu | What still happens |
+|------|--------------------|
+| Map vote | Nobody can vote, so a random map wins at the deadline |
+| Team pick | Each pick is made at random after `PickTimeoutSeconds`. At `0`, only `!mix_reset` moves on |
+| Starting side | `!stay` and `!switch` still work. After 30 s the teams stay, unless Switch won |
+| Timeout, surrender, vote kick | Only the caller's and bots' Yes votes count, so the vote fails at its timer unless those carry it |
+| Captain page, **Match control** | Neither opens. `!volunteer_captain`, the random captain draw and the other admin commands still work |
 
 ---
 
@@ -74,6 +88,8 @@
 | An alias stopped working | Its command is missing from `Commands` | Add it back |
 | `!vk`, `!volcap` or `!rockthevote` is an unknown command | Its feature was off at start | Turn it on and restart |
 | `!captain` from the console does nothing | It opens a menu, so it needs a player | Use it in game |
+| `!mix` answers **can't be used at this moment** | Your team-pick or starting-side menu is open, or menus are suppressed | Pick first. With menus suppressed `!mix` opens nothing: draw the menus through a renderer instead — [Menus](Menus#for-plugin-authors) |
+| A **Match control** row is greyed out | Its command cannot run in this phase, or captains are off. **Hold phase changes** and **Kick spectators** have their own rules | Expected — [Menus](Menus) |
 | Menu keys feel reversed | Since 1.12.3, menus use SwiftlyS2's keys: **Shift** up, **F** down | Rebind them — [Menus](Menus#keys) |
 
 ---

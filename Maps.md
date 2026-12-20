@@ -5,6 +5,7 @@
 - Changes apply on save.
 - The list in the file replaces the built-in one whole. Comment an entry out with `//` to take it out of rotation.
 - An entry with neither `Name` nor `Id` cannot load, and the console logs an error naming the file.
+- Each entry's shown name — its `Name`, or its `Id` when it has none — must differ from every other entry's, ignoring case. Of two that match, a vote for either counts for the first, and the console warns, naming both.
 
 ---
 
@@ -61,7 +62,7 @@
 
 | Field | Default | Description |
 |-------|---------|-------------|
-| `Name` | — | Shown in the vote menu and in chat. Give each map its own |
+| `Name` | — | Shown in the vote menu and in chat. Without it, the `Id` is shown instead. Give each map its own |
 | `Id` | `Name` | An official map such as `de_mirage`, or a Workshop item ID such as `3070596702` or `ws:3070596702` |
 
 An `Id` of digits, with or without `ws:`, loads from the Workshop; anything else loads with `changelevel`.

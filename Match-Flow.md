@@ -43,7 +43,7 @@ Ready status shows in chat, in the centre of the screen and, optionally, as a sc
 
 Each team gets one captain before team picking, filled in this order:
 
-1. An admin's `!captain <t|ct>`, which replaces whoever holds the slot.
+1. An admin's `!captain <t|ct>`, or **Captains** in `!mix`, which replaces whoever holds the slot.
 2. A player's `!volunteer_captain <t|ct>`, while the slot is free and `AllowVolunteerCaptains` is on.
 3. A random draw 30 s into the second ready-up, or when team picking starts if that comes first. Players are preferred over bots.
 

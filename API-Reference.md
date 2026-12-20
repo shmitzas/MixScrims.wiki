@@ -57,7 +57,7 @@ SteamIDs are SteamID64, and every bot reads `0`. The `…Slot` members use `IPla
 | `PluginStateChanged` | `Action<PluginState, PluginState>` | Production and Staging swap: old, new |
 | `PlayerReadyChanged` | `Action<ulong, bool>` | A player readies, unreadies or leaves while ready |
 | `CaptainAssigned` / `CaptainRemoved` | `Action<Team, ulong>` | A captain slot fills or empties. On a replacement, removed comes first. Never for a bot |
-| `CaptainAssignedBySlot` / `CaptainRemovedBySlot` | `Action<Team, int>` | Not raised yet. Read `GetCtCaptainSlot()` / `GetTCaptainSlot()` for a bot captain |
+| `CaptainAssignedBySlot` / `CaptainRemovedBySlot` | `Action<Team, int>` | The same by slot (`IPlayer.PlayerID`), bots included. On a replacement, removed comes first |
 | `TeamPickingStarted` | `Action<Team>` | Team picking opens, with the team that picks first |
 | `PlayerPickedForTeam` | `Action<Team, ulong, int>` | A player is picked: team, SteamID, 1-based pick number. Captains are picks 1 and 2 |
 | `MapVotingStarted` | `Action<IReadOnlyList<string>, int>` | A map vote opens: map names in menu order, seconds |
@@ -123,7 +123,7 @@ Call the two force members in warmup or the second ready-up only: elsewhere ever
 | `ulong? GetCtCaptain()` / `GetTCaptain()` | The captain's SteamID. `0` = a bot, `null` = none |
 | `int? GetCtCaptainSlot()` / `GetTCaptainSlot()` | The captain's slot, bots included |
 | `ulong? GetStartingSidePicker()` | The knife-round winners' captain. `null` with captains disabled, a bot captain, or before the knife round ends |
-| `void SetCtCaptain(ulong steamId)` / `SetTCaptain(ulong steamId)` | `!captain`: replaces the captain, with none of the volunteer checks. An unknown SteamID is logged and ignored |
+| `void SetCtCaptain(ulong steamId)` / `SetTCaptain(ulong steamId)` | `!captain`: replaces the captain, with none of the volunteer checks. Unlike the `!captain` page, neither checks the phase nor refuses the other team's captain. An unknown SteamID is logged and ignored |
 | `void SetCtCaptainBySlot(int slot)` / `SetTCaptainBySlot(int slot)` | The same by slot, so a bot can captain |
 | `string GetCtTeamName()` / `GetTTeamName()` | The team's display name |
 | `void SetCounterTerroristsTeamName(string name)` / `SetTerroristsTeamName(string name)` | Sets it. `""` restores `COUNTER-TERRORISTS` / `TERRORISTS` |
@@ -157,6 +157,8 @@ The captain setters move nobody. A captain set before team picking joins that te
 
 Every `MapPoolEntry` loads with `ChangeMap(entry.Id)`, Workshop or not.
 
+A map's name in these members and in the map vote events is its `Name`, or its `Id` when it has none — the same as `MapPoolEntry.Name`.
+
 ---
 
 ## Team picking
@@ -166,6 +168,9 @@ Every `MapPoolEntry` loads with `ChangeMap(entry.Id)`, Workshop or not.
 | `void StartTeamPicking()` | Opens team picking, drawing any missing captain. With `SkipTeamPicking` or `DisableCaptains`, assigns the teams instead |
 | `Team? GetActivePickingTeam()` | The team picking now, or `null` |
 | `int GetCurrentPickIndex()` | The last pick's number. Captains are 1 and 2 |
+| `IReadOnlyList<Team> GetPickOrder()` | The team of every pick after the captains, in order: those made, then those to come. Empty outside team picking and once the teams are sealed |
+| `int GetPickTimeoutSeconds()` | `PickTimeoutSeconds`. `0` = no limit |
+| `int GetPickSecondsRemaining()` | Seconds left on the current pick. `0` with no pick timer running |
 | `IReadOnlyList<ulong> GetUnpickedPlayers()` | Players still to pick, bots excluded. Empty outside team picking |
 | `IReadOnlyList<int> GetUnpickedPlayerSlots()` | The same as slots, bots included |
 | `bool IsTeamPickingFinalized()` | Whether this match's teams are sealed |
@@ -182,6 +187,7 @@ Two lists per team. The **picked** rosters fill during team picking and empty wh
 | Member | Description |
 |--------|-------------|
 | `List<ulong> GetPickedCtPlayers()` / `GetPickedTPlayers()` | The picked rosters, bots excluded |
+| `IReadOnlyList<int> GetPickedCtPlayerSlots()` / `GetPickedTPlayerSlots()` | The same as slots, in the same order, bots included |
 | `void AddPlayerToPickedCtPlayers(ulong steamId)` / `AddPlayerToPickedTPlayers(…)` | Appends to the list |
 | `void RemovePlayerFromPickedCtPlayers(ulong steamId)` / `RemovePlayerFromPickedTPlayers(…)` | Removes from the list |
 | `List<ulong> GetPlayingCtPlayers()` / `GetPlayingTPlayers()` | The playing rosters, bots excluded |
@@ -191,6 +197,7 @@ Two lists per team. The **picked** rosters fill during team picking and empty wh
 | `void KickNotPlayingPlayers(string? reason = "")` | Kicks every player on neither playing roster. Bots stay |
 | `void KickNotPickedPlayers(string? reason = "")` | Kicks every player on neither picked roster. Bots stay |
 | `void PreventNewPlayersJoining(bool value = false)` | Sets `PreventNotPickedPlayersFromJoiningOngoingMatch` until you change it or MixScrims unloads |
+| `bool IsNewPlayerJoiningPrevented()` | Its current value |
 
 | Rule | Why |
 |------|-----|
@@ -211,6 +218,9 @@ An empty `reason` kicks with **You were kicked by MixScrims plugin**.
 | `void StartKnifeRound()` | Starts a knife round. From team picking it also seals the teams |
 | `void StartMatch()` | Starts the match: playing rosters onto their sides, everyone else to spectator |
 | `(int Ct, int T) GetMatchScore()` | The live score. `(0, 0)` when unavailable |
+| `Team? GetKnifeRoundWinner()` | The side the knife-round winners are on. `null` outside the starting-side choice |
+| `int GetStartingSideSecondsRemaining()` | Seconds left to choose the starting side. `0` outside the choice and once a side is chosen |
+| `(int Switch, int Stay, int Eligible) GetStartingSideVoteTally()` | The side vote with captains disabled. `Eligible` is the winning team's players it waits on. `(0, 0, 0)` with captains on or no vote open |
 
 `StartMatch` with empty playing rosters moves everyone to spectator. `SetMatchState(MatchState.KnifeRound)` gives the state alone — no cfg and no round restart.
 
@@ -225,11 +235,13 @@ An empty `reason` kicks with **You were kicked by MixScrims plugin**.
 | `int GetActiveTimeoutRemainingSeconds()` | Seconds left. `0` with none running |
 | `void StartTimeoutCt()` / `StartTimeoutT()` | Starts a timeout now, or queues it behind the running one. No vote, no count check |
 | `void StopTimeout()` | Ends the running timeout. With none running, it still sets the state to `Match` |
+| `Team? GetActiveTimeoutVoteTeam()` | The team voting on a timeout, or `null` |
+| `(int Yes, int Cast, int Eligible) GetTimeoutVoteTally()` | The open timeout ballot. `Eligible` is the Yes votes needed. `(0, 0, 0)` with none open |
+| `int GetTimeoutVoteSecondsRemaining()` / `GetSurrenderVoteSecondsRemaining()` | Seconds left on that ballot. `0` with none open |
+| `ulong? GetTimeoutVoteCaller()` / `GetSurrenderVoteCaller()` | Who called that ballot, or `null` with none open |
 | `Team? GetActiveSurrenderVoteTeam()` | The team voting to surrender, or `null` |
 | `(int Yes, int Cast, int Eligible) GetSurrenderVoteTally()` | The open ballot. `Eligible` is the Yes votes needed. `(0, 0, 0)` with none open |
 | `void SurrenderCt()` / `SurrenderT()` | Ends the match as that team's surrender, and resets 10 s later |
-
-No member reports the timeout ballot: count `TimeoutVoteCast` yourself.
 
 ---
 
@@ -243,6 +255,8 @@ No member reports the timeout ballot: count `TimeoutVoteCast` yourself.
 | `bool IsServerWideVoteKick()` | Whether it is server-wide |
 | `ulong? GetVoteKickTargetServerWide()` | The server-wide target, or `null` |
 | `(int Yes, int Cast, int Eligible) GetVoteKickTallyServerWide()` | The server-wide ballot. `Eligible` is the Yes votes needed |
+| `int GetVoteKickSecondsRemaining(Team team)` | Seconds left on that team's vote kick, `Team.None` for the server-wide one. `0` with none open |
+| `ulong? GetVoteKickCaller(Team team)` | Who started that vote kick, or `null` with none open |
 
 ---
 
@@ -292,6 +306,8 @@ Holding progression stops MixScrims making five decisions, leaving each to you. 
 
 `!rtv`, the end of a map vote, and every member you call are not held.
 
+An admin's **Hold phase changes** switch in [Match control](Menus) never releases a hold a plugin set.
+
 | Rule | Why |
 |------|-----|
 | Release the hold in your `Unload` | Held with nobody driving, the match never moves |
@@ -320,6 +336,7 @@ Holding progression stops MixScrims making five decisions, leaving each to you. 
 |--------|-------------|
 | `bool GetCaptainsEnabled()` | `!DisableCaptains` |
 | `bool GetSkipTeamPickingEnabled()` | `SkipTeamPicking` |
+| `bool GetKnifeRoundEnabled()` | Whether team picking leads into a knife round. `false` when `SkipKnifeRoundWhenPickingAndCaptainsDisabled`, `DisableCaptains` and `SkipTeamPicking` are all `true` |
 | `bool GetSkipMapVotingEnabled()` | `SkipMapVoting` |
 | `bool GetAllowVolunteerCaptainsEnabled()` | `AllowVolunteerCaptains` |
 | `int GetTimeoutDurationSeconds()` | `TimeoutDurationSeconds` |

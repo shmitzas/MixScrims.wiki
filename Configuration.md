@@ -99,6 +99,10 @@ The server cvars for each phase are in `csgo/cfg/mixscrims/` — [Match Flow](Ma
       "WaitBeforePunishmentSeconds": 300
     },
     "Commands": {
+      "mix": {
+        "Permission": "managemix",
+        "Aliases": []
+      },
       "mix_reset": {
         "Permission": "managemix",
         "Aliases": [ "reset" ]

@@ -32,11 +32,12 @@ Permission: `managemix`.
 
 | Command | Aliases | Description |
 |---------|---------|-------------|
+| `!mix` | — | Open **Match control**: the match's admin actions in one menu — [Menus](Menus). Not from the console |
 | `!mix_reset` | `!reset` | Back to warmup, clearing captains, teams and votes. Any phase |
 | `!mix_start` | `!start` | Start the match now on the current teams: no map vote, picking or knife round. Warmup and the second ready-up |
 | `!forceready` | `!fr` | Mark everyone ready. Warmup and the second ready-up |
 | `!forceunready` | `!fur` | Clear everyone's ready mark |
-| `!captain <t\|ct>` | `!cap`, `!capt` | Choose that team's captain from a menu, before team picking. Not from the console |
+| `!captain <t\|ct>` | `!cap`, `!capt` | Choose a captain from a menu that shows both slots, opened on that team, before team picking. Not from the console |
 | `!map <map>` | `!changemap` | Load a map from the pool, by `Name` or `Id`, in 5 s — [Maps](Maps#admin-commands) |
 | `!maps` | `!maplist` | List the maps the next vote offers |
 | `!maplist_all` | `!allmaps`, `!maps_all` | List the whole pool |
@@ -67,7 +68,7 @@ Adds `!rdy` beside `!r`. Edit the entry in your file rather than pasting this ov
 | To | Do |
 |----|----|
 | Change aliases | Edit `Aliases`. `[]` = none |
-| Change a permission | Map the command, such as `sw_mix_reset`, to a new permission in SwiftlyS2's `configs/command_overrides.jsonc`. `Permission` here is not read |
+| Change a permission | Map the command, such as `sw_mix_reset`, to a new permission in SwiftlyS2's `configs/command_overrides.jsonc`. `Permission` here is not read. **Match control** rows follow `sw_mix`, not their own command's entry |
 
 - Command names themselves cannot change.
 - `!rtv`, `!votekick` and `!volunteer_captain` get their aliases only if their feature is on at start.

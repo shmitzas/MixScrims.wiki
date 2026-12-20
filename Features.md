@@ -16,6 +16,7 @@
 | Phase cfg files | Your own server rules for each phase — [Match Flow](Match-Flow#cfg-files) |
 | Discord invites | `!invite` asks your Discord for the players still needed — [Discord Invites](Discord-Invites) |
 | Menus | Map vote, captain, team pick, side and vote menus — [Menus](Menus) |
+| Control panel | `!mix`: start, hold or reset the match, captains, ready marks, late joiners and map changes from one menu — [Menus](Menus) |
 | Translations | English, Lithuanian, Portuguese (Brazil) and Chinese — [Localization](Localization) |
 | Test mode | Bots fill the server and count as ready — [Configuration](Configuration#general) |
 | Plugin API | Other plugins read the match, drive it, or replace the menus with their own — [API Reference](API-Reference) |

@@ -31,21 +31,20 @@ Change the text after the colon and keep the key. Three messages name a placehol
 
 ```jsonc
 {
-  "command.invite": "[lime]{0} [default]sent an invite to [lightblue]Rampage Discord"
+  "command.invite": "[lime]{0} [default]sent an invite to [lightblue]My Server Discord"
 }
 ```
 
 - `{0}`, `{1}`, … are filled in by MixScrims. Keep all of them, in any order.
 - Colour tags such as `[lime]` and `[default]` are listed in SwiftlyS2's [chat styling guide](https://swiftlys2.net/docs/guides/chat-and-html-styling).
 - Keys starting `info.center.` and `announcement.surrender.success.` are centre-screen HTML, so they use `<span>` tags instead.
-- The **Yes**, **No**, **Switch** and **Stay** menu buttons are not translatable.
 
 | Keys | Text |
 |------|------|
 | `announcement.*` | Phase and vote announcements in chat |
 | `command.*`, `error.*` | Replies to commands |
 | `command_reminders.*` | The rotating reminders |
-| `menu.*` | Menu titles |
+| `menu.*` | Menu titles, the **Yes** / **No** and **Switch** / **Stay** buttons, the captain slot rows, and **Match control**'s rows and phase names |
 | `info.clan_tag.*` | Scoreboard tags: **READY**, **NOT READY**, **Captain CT**, **Captain T** |
 | `info.kick_reason.*` | What a kicked player sees |
 | `info.center.*` | Centre-screen counters |
